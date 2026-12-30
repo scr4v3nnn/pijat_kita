@@ -38,6 +38,30 @@ kasih. Data pesanan mengalir lewat satu objek `BookingDraft` (layanan → durasi
 lokasi → terapis → jadwal → pembayaran), jadi ringkasan di layar Konfirmasi dan
 nominal di Pembayaran selalu ikut pilihan pengguna.
 
+## Alur mitra / terapis (T02–T11)
+
+Login sebagai **Mitra** membuka `TherapistShell` dengan 5 tab
+(**Pijat · Pesanan · Jadwal · Saldo · Akun**), state tiap tab dijaga
+`IndexedStack`.
+
+| # | Layar | Isi |
+|---|-------|-----|
+| T02 | **Beranda Terapis** | sakelar besar `Siap Menerima Pesanan` (Aktif/Nonaktif), panel suara & getar, `Sensor Sentuh Penuh` + `Standar Aksesibilitas`, kartu pendamping siaga |
+| T03 | **Pesanan Masuk** | countdown 30 detik asli (auto-tolak saat habis), rincian layanan/durasi/jarak, `TERIMA (Ketuk 2x)` + `TOLAK PESANAN` |
+| T04 | **Konfirmasi Suara** | eyes-free: 3 metode respon (Pengumuman Suara / Nada Khusus / Getar Berulang), status mikrofon, tombol suara `Ucapkan "Terima"` |
+| T05 | **Pesanan Diterima** | detail pemesan (nama, alamat, jam mulai), banner pendamping, CTA gelap `Panggil Pendamping` |
+| T06 | **Panggil Pendamping** | tombol oranye besar `PANGGIL PENDAMPING` (ketuk dua kali), kartu Mas Hendra + ETA, bar `Panggilan Langsung` |
+| T07 | **Navigasi Audio** | status penjemputan, kartu petugas/ETA/telepon, banner getar, `Telepon Pendamping` |
+| T08 | **Tiba di Lokasi** | pelanggan + kamar, paket sesi, konfirmasi pendamping, `Saya Sudah Tiba` & `Mulai Layanan` |
+| T09 | **Layanan Berlangsung** | timer `52:30` dari 90 menit, bar progres, `Ucapkan Sisa Waktu`, pengingat menit 80 & 90, `Selesaikan Layanan` |
+| T10 | **Jadwal Terapis** | chip tanggal + `Total 3 Sesi`, banner suara, 3 kartu sesi (`Segera Tiba` / `Terkonfirmasi`) |
+| T11 | **Dompet Pendapatan** | ringkasan audio, `Total Saldo Hari Ini` Rp 350.000, rincian bagi hasil 80/20 |
+
+Alurnya tersambung penuh: tab **Pesanan** → `Simulasikan Panggilan Masuk` →
+T03 → T04 → T05 → T06 → T07 → T08 → T09 → balik ke Beranda shell dengan
+snackbar saldo (80% × Rp180.000 = Rp144.000, konsisten dengan total di alur
+pelanggan).
+
 ## Yang di-improve dari desain
 
 - **Logo baru** (`lib/widgets/pk_logo.dart`): teratai 3 kelopak yang ditadah
@@ -58,6 +82,11 @@ nominal di Pembayaran selalu ikut pilihan pengguna.
 - **Aksesibilitas**: label `Semantics` pada tombol/kartu/field/stepper, target
   sentuh ≥ 48 dp, skala teks sistem dibatasi 0.9–1.35×, ucapan status lewat
   SnackBar.
+- **Tombol `PANGGIL PENDAMPING` (T06)**: pengguna biasa harus ketuk dua kali,
+  tapi `Semantics.onTap` memanggil pendamping langsung supaya pengguna screen
+  reader (yang aktivasinya memang ketuk dua kali) tidak mentok di petunjuk.
+- **Selesai layanan / ulasan** memakai route shell bernama (`'shell'` +
+  `popUntil`) supaya kembali ke Beranda, bukan ke Splash.
 - **Daftar Akun** dibuat baru dan konsisten dengan layar Masuk.
 
 ## Struktur
@@ -70,6 +99,8 @@ lib/
   models/
     app_role.dart           enum AppRole (pelanggan, mitra)
     booking.dart            layanan, durasi, preferensi, pembayaran, draft, mock
+    therapist.dart          IncomingOrder, CompanionInfo, ScheduleSession,
+                            EarningsSummary (+ mock)
   widgets/
     pk_logo.dart            logo vektor, ubin logo, wordmark
     pk_widgets.dart         PkChip, PkTopBar, PkPrimaryButton, PkSoftButton,
@@ -77,17 +108,23 @@ lib/
     pk_flow.dart            PkFlowScaffold, PkBottomCta, PkStepHeader,
                             PkSelectTile, PkRadioDot, PkTagBadge
     pk_illustrations.dart   SpaRoomImage (ilustrasi) & PkMapCanvas (peta vektor)
-    pk_bottom_nav.dart      navigasi bawah 4 tab
+    pk_bottom_nav.dart      navigasi bawah (4 tab pelanggan / 5 tab mitra)
   screens/
     splash_screen.dart, role_select_screen.dart, login_screen.dart,
-    register_screen.dart, home_placeholder_screen.dart (mitra)
+    register_screen.dart
     customer/
       beranda_screen.dart, pilih_layanan_screen.dart, pilih_durasi_screen.dart,
       pilih_lokasi_screen.dart, preferensi_terapis_screen.dart,
       jadwal_screen.dart, konfirmasi_screen.dart, pembayaran_screen.dart,
       lacak_screen.dart, ulasan_screen.dart
+    therapist/
+      therapist_shell.dart, t_home_tab.dart, t_jadwal_tab.dart,
+      t_pendapatan_tab.dart, t_pesanan_masuk_screen.dart,
+      t_konfirmasi_suara_screen.dart, t_pesanan_diterima_screen.dart,
+      t_panggil_pendamping_screen.dart, t_status_penjemputan_screen.dart,
+      t_tiba_di_lokasi_screen.dart, t_layanan_berlangsung_screen.dart
 test/
-  widget_test.dart          alur, validasi, wizard booking, ulasan (14 tes)
+  widget_test.dart          onboarding, wizard booking, ulasan, alur mitra (21 tes)
   icon_test.dart            renderer master app icon (golden)
   goldens/app_icon.png      1024×1024
 ```
@@ -97,15 +134,37 @@ test/
 ```bash
 flutter pub get
 flutter run                # pilih device (web / android / linux)
-flutter test               # 14 tes
+flutter test               # 21 tes
 flutter build web --release
 # perbarui master app icon setelah mengubah logo:
 flutter test --update-goldens test/icon_test.dart
 ```
 
+## Kolaborasi (2 orang)
+
+Repo ini dipakai berdua, jadi alurnya:
+
+```bash
+git clone https://github.com/scr4v3nnn/pijat_kita.git
+git checkout -b feat/nama-fitur        # kerja di branch sendiri, jangan di main
+# ...ngoding...
+flutter analyze && flutter test        # pastikan bersih sebelum commit
+git add -A && git commit -m "feat: ..."
+git pull --rebase origin main          # tarik perubahan teman dulu
+git push -u origin feat/nama-fitur     # lalu buka Pull Request di GitHub
+```
+
+- Yang punya repo mengundang teman lewat **Settings → Collaborators → Add
+  people** (repo privat pun bisa).
+- Jangan `git push --force` ke `main`. Kalau push ditolak, jalankan
+  `git pull --rebase origin main` lalu push lagi.
+- Setelah `git pull`, selalu `flutter pub get` (kalau `pubspec.yaml` berubah).
+- Jangan commit `build/`, `.dart_tool/`, atau `.idea/` (sudah ada di
+  `.gitignore`); `pubspec.lock` justru **di-commit** biar versi paket sama.
+
 ## Catatan
 
 - Belum ada backend: semua aksi memakai data contoh & jeda buatan (600–700 ms).
-- Belum diimplementasikan: layar mitra/terapis `T02–T13` dan pengelola
-  `P02–P14` dari file Figma — menyusul di iterasi berikutnya (peran Mitra masih
-  mendarat di placeholder).
+- Belum diimplementasikan: layar pengelola/organisasi `P02–P14` dari file Figma.
+- Seri terapis `T02–T11` sudah jalan penuh lewat peran **Mitra**.
+- Tangkapan layar hasil verifikasi (headless Brave 390×844) tidak masuk repo.
