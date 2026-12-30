@@ -7,7 +7,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pk_widgets.dart';
 
-/// Dialog atur ulang kata sandi lokal (pengganti alur OTP pada prototipe).
+/// Dialog atur ulang kata sandi lokal.
 class ResetPasswordDialog extends StatefulWidget {
   const ResetPasswordDialog({super.key, this.initialPhone = ''});
 

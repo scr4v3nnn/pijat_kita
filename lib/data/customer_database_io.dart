@@ -186,12 +186,17 @@ class SqfliteCustomerDatabase implements CustomerDatabaseBackend {
   Future<void> deleteAddress(String id) async {
     final Database db = await _database();
     await db.transaction((Transaction txn) async {
-      await txn.delete('saved_addresses', where: 'id = ?', whereArgs: <Object?>[id]);
+      await txn.delete(
+        'saved_addresses',
+        where: 'id = ?',
+        whereArgs: <Object?>[id],
+      );
       final List<Map<String, Object?>> remaining = await txn.query(
         'saved_addresses',
         orderBy: 'is_primary DESC',
       );
-      if (remaining.isNotEmpty && (remaining.first['is_primary'] as int? ?? 0) == 0) {
+      if (remaining.isNotEmpty &&
+          (remaining.first['is_primary'] as int? ?? 0) == 0) {
         await txn.update(
           'saved_addresses',
           <String, Object?>{'is_primary': 1},
@@ -223,7 +228,9 @@ class SqfliteCustomerDatabase implements CustomerDatabaseBackend {
       'customer_orders',
       orderBy: 'created_at DESC',
     );
-    final List<Map<String, Object?>> reviewRows = await db.query('order_reviews');
+    final List<Map<String, Object?>> reviewRows = await db.query(
+      'order_reviews',
+    );
     final Map<String, OrderReview> reviewMap = <String, OrderReview>{
       for (final Map<String, Object?> r in reviewRows)
         r['order_id'] as String: OrderReview.fromMap(r),
@@ -334,11 +341,10 @@ class SqfliteCustomerDatabase implements CustomerDatabaseBackend {
     final Map<String, String> kv = settings.toKeyValues();
     await db.transaction((Transaction txn) async {
       for (final MapEntry<String, String> entry in kv.entries) {
-        await txn.insert(
-          'customer_settings',
-          <String, Object?>{'key': entry.key, 'value': entry.value},
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        await txn.insert('customer_settings', <String, Object?>{
+          'key': entry.key,
+          'value': entry.value,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
     });
   }
@@ -448,7 +454,8 @@ class FileJsonCustomerDatabase extends MemoryCustomerDatabase {
       if (decoded['settings'] is Map<String, dynamic>) {
         final Map<String, String> kv =
             (decoded['settings'] as Map<String, dynamic>).map(
-              (String k, dynamic v) => MapEntry<String, String>(k, v.toString()),
+              (String k, dynamic v) =>
+                  MapEntry<String, String>(k, v.toString()),
             );
         await super.saveSettings(CustomerSettings.fromKeyValues(kv));
       }

@@ -27,7 +27,8 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
 
   late PaymentMethod _selected = widget.draft.payment;
   late String? _channel =
-      widget.draft.paymentChannel ?? _defaultChannelFor(widget.draft.payment.id);
+      widget.draft.paymentChannel ??
+      _defaultChannelFor(widget.draft.payment.id);
   bool _busy = false;
 
   String? _defaultChannelFor(String methodId) {

@@ -27,9 +27,7 @@ class _CustomerHistoryTabState extends State<CustomerHistoryTab> {
   void _reorder(BuildContext context, CustomerOrder order) {
     final BookingDraft draft = CustomerStore.instance.createReorderDraft(order);
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PilihLayananScreen(draft: draft),
-      ),
+      MaterialPageRoute<void>(builder: (_) => PilihLayananScreen(draft: draft)),
     );
   }
 
@@ -51,7 +49,9 @@ class _CustomerHistoryTabState extends State<CustomerHistoryTab> {
       listenable: store,
       builder: (BuildContext context, Widget? _) {
         final List<CustomerOrder> allHistory = store.historyOrders;
-        final List<CustomerOrder> filtered = allHistory.where((CustomerOrder o) {
+        final List<CustomerOrder> filtered = allHistory.where((
+          CustomerOrder o,
+        ) {
           if (_filter == 'selesai') return o.status == OrderStatus.completed;
           if (_filter == 'dibatalkan') return o.status == OrderStatus.cancelled;
           return true;
@@ -170,7 +170,7 @@ class _CustomerHistoryTabState extends State<CustomerHistoryTab> {
                       Text(
                         allHistory.isEmpty
                             ? 'Riwayat sesi pijat Anda akan muncul di sini '
-                                'setelah pesanan selesai.'
+                                  'setelah pesanan selesai.'
                             : 'Tidak ada pesanan pada kategori ini.',
                         style: const TextStyle(
                           fontFamily: PkTheme.fontFamily,
@@ -197,7 +197,8 @@ class _CustomerHistoryTabState extends State<CustomerHistoryTab> {
                     order: order,
                     onDetail: () => showOrderDetailSheet(context, order),
                     onReorder: () => _reorder(context, order),
-                    onReview: order.status == OrderStatus.completed &&
+                    onReview:
+                        order.status == OrderStatus.completed &&
                             order.review == null
                         ? () => _writeReview(context, order)
                         : null,

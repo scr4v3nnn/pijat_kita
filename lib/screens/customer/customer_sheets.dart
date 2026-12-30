@@ -102,7 +102,7 @@ class _AddressPickerSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Alamat tersimpan otomatis di database perangkat Anda.',
+                  'Alamat utama dipakai otomatis saat Anda memesan.',
                   style: TextStyle(
                     fontFamily: PkTheme.fontFamily,
                     fontSize: 12.5,
@@ -126,7 +126,9 @@ class _AddressPickerSheet extends StatelessWidget {
                       return PkCard(
                         radius: 16,
                         padding: const EdgeInsets.all(14),
-                        color: active ? const Color(0xFFF3FBF9) : PkColors.surface,
+                        color: active
+                            ? const Color(0xFFF3FBF9)
+                            : PkColors.surface,
                         border: Border.all(
                           color: active ? PkColors.teal : PkColors.hairline,
                           width: active ? 1.5 : 1,
@@ -686,7 +688,7 @@ Future<void> showQuickCustomerProfileSheet(BuildContext context) {
             const SizedBox(height: 14),
             PkInfoPanel(
               icon: Icons.location_on_outlined,
-              text: 'Alamat utama: ${addr.label} — ${addr.addressShort}',
+              text: 'Alamat utama: ${addr.label}, ${addr.addressShort}',
               highlights: <String>[addr.label],
             ),
           ],
@@ -768,7 +770,10 @@ Future<void> showOrderDetailSheet(BuildContext context, CustomerOrder order) {
                     label: 'Waktu Pemesanan',
                     value: formatOrderDateTime(order.createdAt),
                   ),
-                  _ReceiptRow(label: 'Jadwal Sesi', value: order.scheduleSummary),
+                  _ReceiptRow(
+                    label: 'Jadwal Sesi',
+                    value: order.scheduleSummary,
+                  ),
                   _ReceiptRow(label: 'Terapis', value: order.therapistName),
                   _ReceiptRow(
                     label: 'Pendamping Dinsos',
@@ -778,10 +783,7 @@ Future<void> showOrderDetailSheet(BuildContext context, CustomerOrder order) {
                     label: 'Lokasi',
                     value: '${order.addressLabel} • ${order.addressShort}',
                   ),
-                  _ReceiptRow(
-                    label: 'Pembayaran',
-                    value: order.paymentDisplay,
-                  ),
+                  _ReceiptRow(label: 'Pembayaran', value: order.paymentDisplay),
                   if (order.notes.isNotEmpty)
                     _ReceiptRow(label: 'Catatan Khusus', value: order.notes),
                   const Padding(

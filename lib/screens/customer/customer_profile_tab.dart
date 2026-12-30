@@ -410,15 +410,6 @@ class CustomerProfileTab extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              const PkInfoPanel(
-                icon: Icons.verified_user_outlined,
-                text:
-                    'Data profil, alamat, pesanan, dan ulasan Anda tersimpan '
-                    'aman di database lokal perangkat.',
-                highlights: <String>['database lokal'],
-              ),
-              const SizedBox(height: 16),
-
               PkPrimaryButton(
                 label: 'Keluar',
                 icon: Icons.logout_rounded,

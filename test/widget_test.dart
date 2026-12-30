@@ -743,7 +743,7 @@ void main() {
     // Tab Pesanan → simulasi panggilan masuk.
     await tester.tap(find.bySemanticsLabel('Tab Pesanan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Simulasikan Panggilan Masuk'));
+    await tester.tap(find.text('Uji Coba Panggilan Masuk'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -824,7 +824,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Tab Pesanan'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Simulasikan Panggilan Masuk'));
+    await tester.tap(find.text('Uji Coba Panggilan Masuk'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Pesanan Baru'), findsOneWidget);

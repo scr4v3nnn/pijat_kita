@@ -60,9 +60,7 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            'Lokasi GPS diperbarui (akurasi ±${_gpsAccuracy}m).',
-          ),
+          content: Text('Lokasi GPS diperbarui (akurasi ±${_gpsAccuracy}m).'),
         ),
       );
   }
@@ -139,10 +137,26 @@ class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
                 ColorFiltered(
                   colorFilter: _highContrastMap
                       ? const ColorFilter.matrix(<double>[
-                          1.2, 0, 0, 0, -20,
-                          0, 1.2, 0, 0, -20,
-                          0, 0, 1.2, 0, -20,
-                          0, 0, 0, 1, 0,
+                          1.2,
+                          0,
+                          0,
+                          0,
+                          -20,
+                          0,
+                          1.2,
+                          0,
+                          0,
+                          -20,
+                          0,
+                          0,
+                          1.2,
+                          0,
+                          -20,
+                          0,
+                          0,
+                          0,
+                          1,
+                          0,
                         ])
                       : const ColorFilter.mode(
                           Colors.transparent,

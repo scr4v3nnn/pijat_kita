@@ -275,7 +275,7 @@ class AuthStore extends ChangeNotifier {
     return null;
   }
 
-  /// Atur ulang kata sandi lokal (pengganti OTP pada prototipe).
+  /// Atur ulang kata sandi untuk nomor HP terdaftar.
   Future<AuthError?> resetPassword({
     required String phone,
     required String newPassword,

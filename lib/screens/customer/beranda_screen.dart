@@ -47,9 +47,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final BookingDraft draft = CustomerStore.instance
         .createDraftFromPreferences();
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PilihLayananScreen(draft: draft),
-      ),
+      MaterialPageRoute<void>(builder: (_) => PilihLayananScreen(draft: draft)),
     );
     if (!mounted) return;
   }
@@ -80,10 +78,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
               onOpenOrder: _openActiveOrder,
               onToast: _toast,
             ),
-            CustomerOrdersTab(
-              onStartBooking: _startBooking,
-              onToast: _toast,
-            ),
+            CustomerOrdersTab(onStartBooking: _startBooking, onToast: _toast),
             CustomerHistoryTab(onStartBooking: _startBooking),
             CustomerProfileTab(role: widget.role, onToast: _toast),
           ],

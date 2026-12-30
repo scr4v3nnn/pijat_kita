@@ -54,7 +54,7 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
         SnackBar(
           content: Text(
             timeout
-                ? 'Waktu habis — pesanan dialihkan ke terapis lain.'
+                ? 'Waktu habis, pesanan dialihkan ke terapis lain.'
                 : 'Pesanan ditolak. Anda tetap siap menerima pesanan lain.',
           ),
         ),
@@ -183,15 +183,6 @@ class _PesananMasukScreenState extends State<PesananMasukScreen> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    const PkInfoPanel(
-                      icon: Icons.record_voice_over_rounded,
-                      background: PkColors.lavenderPanel,
-                      iconBackground: Color(0xFFDCE8F2),
-                      text:
-                          'Pesanan ini akan dibacakan otomatis. '
-                          'Ketuk dua kali tombol Terima untuk mengonfirmasi.',
-                      highlights: <String>['Ketuk dua kali'],
-                    ),
                   ],
                 ),
               ),

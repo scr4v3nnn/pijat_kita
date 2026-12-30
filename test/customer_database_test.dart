@@ -32,15 +32,18 @@ void main() {
   });
 
   group('CustomerStore & Database CRUD', () {
-    test('seed awal memuat profil, 2 alamat, dan notifikasi sambutan', () async {
-      final CustomerStore store = CustomerStore.instance;
-      expect(store.isLoaded, isTrue);
-      expect(store.account.name, 'Budi Santoso');
-      expect(store.addresses.length, 2);
-      expect(store.primaryAddress.label, 'Rumah Pribadi');
-      expect(store.notifications.length, 1);
-      expect(store.unreadNotificationCount, 1);
-    });
+    test(
+      'seed awal memuat profil, 2 alamat, dan notifikasi sambutan',
+      () async {
+        final CustomerStore store = CustomerStore.instance;
+        expect(store.isLoaded, isTrue);
+        expect(store.account.name, 'Budi Santoso');
+        expect(store.addresses.length, 2);
+        expect(store.primaryAddress.label, 'Rumah Pribadi');
+        expect(store.notifications.length, 1);
+        expect(store.unreadNotificationCount, 1);
+      },
+    );
 
     test('CRUD alamat tersimpan dan perpindahan alamat utama', () async {
       final CustomerStore store = CustomerStore.instance;
@@ -61,40 +64,44 @@ void main() {
       expect(store.primaryAddress.isPrimary, isTrue);
     });
 
-    test('buat pesanan → perbarui status → simpan ulasan → pindah ke riwayat', () async {
-      final CustomerStore store = CustomerStore.instance;
-      final BookingDraft draft = store.createDraftFromPreferences(
-        service: mockServices[1], // Pijat Refleksi
-        duration: mockDurations[2], // 120 Menit
-        preference: mockTherapistPreferences[1], // Terapis Perempuan
-      )
-        ..paymentChannel = 'BCA'
-        ..notes = 'Fokus telapak kaki';
+    test(
+      'buat pesanan → perbarui status → simpan ulasan → pindah ke riwayat',
+      () async {
+        final CustomerStore store = CustomerStore.instance;
+        final BookingDraft draft =
+            store.createDraftFromPreferences(
+                service: mockServices[1], // Pijat Refleksi
+                duration: mockDurations[2], // 120 Menit
+                preference: mockTherapistPreferences[1], // Terapis Perempuan
+              )
+              ..paymentChannel = 'BCA'
+              ..notes = 'Fokus telapak kaki';
 
-      final CustomerOrder created = await store.createOrderFromDraft(draft);
-      expect(store.activeOrders.length, 1);
-      expect(store.historyOrders, isEmpty);
-      expect(created.therapistName, 'Ibu Sari Dewi');
-      expect(created.status, OrderStatus.onTheWay);
+        final CustomerOrder created = await store.createOrderFromDraft(draft);
+        expect(store.activeOrders.length, 1);
+        expect(store.historyOrders, isEmpty);
+        expect(created.therapistName, 'Ibu Sari Dewi');
+        expect(created.status, OrderStatus.onTheWay);
 
-      await store.updateOrderStatus(created.id, OrderStatus.arrived);
-      expect(store.findOrderById(created.id)?.status, OrderStatus.arrived);
+        await store.updateOrderStatus(created.id, OrderStatus.arrived);
+        expect(store.findOrderById(created.id)?.status, OrderStatus.arrived);
 
-      await store.submitReview(
-        orderId: created.id,
-        draft: draft,
-        rating: 5,
-        likedTags: const <String>['Ramah & Sopan', 'Tepat Waktu'],
-        comment: 'Sangat nyaman dan profesional',
-      );
+        await store.submitReview(
+          orderId: created.id,
+          draft: draft,
+          rating: 5,
+          likedTags: const <String>['Ramah & Sopan', 'Tepat Waktu'],
+          comment: 'Sangat nyaman dan profesional',
+        );
 
-      expect(store.activeOrders, isEmpty);
-      expect(store.historyOrders.length, 1);
-      final CustomerOrder completed = store.historyOrders.first;
-      expect(completed.status, OrderStatus.completed);
-      expect(completed.review?.rating, 5);
-      expect(completed.review?.comment, 'Sangat nyaman dan profesional');
-    });
+        expect(store.activeOrders, isEmpty);
+        expect(store.historyOrders.length, 1);
+        final CustomerOrder completed = store.historyOrders.first;
+        expect(completed.status, OrderStatus.completed);
+        expect(completed.review?.rating, 5);
+        expect(completed.review?.comment, 'Sangat nyaman dan profesional');
+      },
+    );
 
     test('update profil dan preferensi aksesibilitas tersimpan', () async {
       final CustomerStore store = CustomerStore.instance;

@@ -39,14 +39,18 @@ class _LacakScreenState extends State<LacakScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Status diperbarui: ${next.headline}.')));
+      ..showSnackBar(
+        SnackBar(content: Text('Status diperbarui: ${next.headline}.')),
+      );
   }
 
   void _copyPin(String pin) {
     Clipboard.setData(ClipboardData(text: pin));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('PIN tiba $pin berhasil disalin.')));
+      ..showSnackBar(
+        SnackBar(content: Text('PIN tiba $pin berhasil disalin.')),
+      );
   }
 
   void _showCompanionContact(TherapistInfo t) {
@@ -114,9 +118,7 @@ class _LacakScreenState extends State<LacakScreen> {
                 onPressed: () {
                   Navigator.of(ctx).pop();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Membuka WhatsApp ${t.companion}…'),
-                    ),
+                    SnackBar(content: Text('Membuka WhatsApp ${t.companion}…')),
                   );
                 },
               ),

@@ -72,7 +72,8 @@ class CustomerStore extends ChangeNotifier {
 
   bool get isLoaded => _loaded;
   CustomerAccount get account => _account;
-  List<SavedAddress> get addresses => List<SavedAddress>.unmodifiable(_addresses);
+  List<SavedAddress> get addresses =>
+      List<SavedAddress>.unmodifiable(_addresses);
   List<CustomerOrder> get orders => List<CustomerOrder>.unmodifiable(_orders);
   List<CustomerNotification> get notifications =>
       List<CustomerNotification>.unmodifiable(_notifications);
@@ -98,8 +99,9 @@ class CustomerStore extends ChangeNotifier {
   List<CustomerOrder> get historyOrders =>
       _orders.where((CustomerOrder o) => o.status.isHistory).toList();
 
-  List<CustomerOrder> get completedOrders =>
-      _orders.where((CustomerOrder o) => o.status == OrderStatus.completed).toList();
+  List<CustomerOrder> get completedOrders => _orders
+      .where((CustomerOrder o) => o.status == OrderStatus.completed)
+      .toList();
 
   int get unreadNotificationCount =>
       _notifications.where((CustomerNotification n) => !n.isRead).length;
@@ -364,7 +366,7 @@ class CustomerStore extends ChangeNotifier {
           body: status == OrderStatus.cancelled
               ? 'Pesanan ${order.serviceSummary} telah dibatalkan.'
               : '${order.therapistName} (${order.serviceSummary}): '
-                  '${status.bannerLabel.toLowerCase()}.',
+                    '${status.bannerLabel.toLowerCase()}.',
           category: 'order',
           isRead: false,
           createdAt: DateTime.now(),

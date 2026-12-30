@@ -300,7 +300,11 @@ class _ActiveOrderCard extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: <Widget>[
-              const Icon(Icons.schedule_rounded, size: 14, color: PkColors.muted),
+              const Icon(
+                Icons.schedule_rounded,
+                size: 14,
+                color: PkColors.muted,
+              ),
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
@@ -325,7 +329,7 @@ class _ActiveOrderCard extends StatelessWidget {
               const SizedBox(width: 5),
               Expanded(
                 child: Text(
-                  '${order.addressLabel} — ${order.addressShort}',
+                  '${order.addressLabel}, ${order.addressShort}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

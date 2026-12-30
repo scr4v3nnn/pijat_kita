@@ -326,10 +326,9 @@ class CustomerOrder {
   String get scheduleSummary =>
       isNow ? 'Sekarang (segera datang)' : '$scheduleDay, $scheduleTime WIB';
 
-  String get paymentDisplay =>
-      paymentChannel == null || paymentChannel!.isEmpty
-          ? paymentTitle
-          : '$paymentTitle • $paymentChannel';
+  String get paymentDisplay => paymentChannel == null || paymentChannel!.isEmpty
+      ? paymentTitle
+      : '$paymentTitle • $paymentChannel';
 
   TherapistInfo get therapistInfo => TherapistInfo(
     name: therapistName,
@@ -435,16 +434,18 @@ class CustomerOrder {
       scheduleDay: map['schedule_day'] as String? ?? 'Hari Ini',
       scheduleDate: map['schedule_date'] as String? ?? '24 Okt',
       scheduleTime: map['schedule_time'] as String? ?? '14:00',
-      addressLabel: map['address_label'] as String? ?? mockCustomer.addressLabel,
-      addressShort: map['address_short'] as String? ?? mockCustomer.addressShort,
+      addressLabel:
+          map['address_label'] as String? ?? mockCustomer.addressLabel,
+      addressShort:
+          map['address_short'] as String? ?? mockCustomer.addressShort,
       addressFull: map['address_full'] as String? ?? mockCustomer.addressFull,
       addressNote: map['address_note'] as String? ?? mockCustomer.addressNote,
       paymentId: map['payment_id'] as String? ?? 'ewallet',
       paymentTitle: map['payment_title'] as String? ?? 'E-Wallet',
       paymentChannel: map['payment_channel'] as String?,
       therapistName: map['therapist_name'] as String? ?? mockTherapist.name,
-      therapistRating:
-          (map['therapist_rating'] as num? ?? mockTherapist.rating).toDouble(),
+      therapistRating: (map['therapist_rating'] as num? ?? mockTherapist.rating)
+          .toDouble(),
       therapistCertification:
           map['therapist_certification'] as String? ??
           mockTherapist.certification,

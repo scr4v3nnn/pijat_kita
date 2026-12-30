@@ -113,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text('Masuk biometrik belum tersedia di perangkat ini.'),
+          content: Text('Perangkat ini belum mendukung masuk biometrik.'),
         ),
       );
   }

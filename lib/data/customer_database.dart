@@ -72,7 +72,9 @@ class MemoryCustomerDatabase implements CustomerDatabaseBackend {
         _addresses[i] = _addresses[i].copyWith(isPrimary: false);
       }
     }
-    final int idx = _addresses.indexWhere((SavedAddress a) => a.id == address.id);
+    final int idx = _addresses.indexWhere(
+      (SavedAddress a) => a.id == address.id,
+    );
     if (idx >= 0) {
       _addresses[idx] = address;
     } else {
@@ -101,13 +103,14 @@ class MemoryCustomerDatabase implements CustomerDatabaseBackend {
     final Map<String, OrderReview> reviewByOrder = <String, OrderReview>{
       for (final OrderReview r in _reviews) r.orderId: r,
     };
-    final List<CustomerOrder> sorted = _orders
-        .map((CustomerOrder o) => o.copyWith(review: reviewByOrder[o.id]))
-        .toList()
-      ..sort(
-        (CustomerOrder a, CustomerOrder b) =>
-            b.createdAt.compareTo(a.createdAt),
-      );
+    final List<CustomerOrder> sorted =
+        _orders
+            .map((CustomerOrder o) => o.copyWith(review: reviewByOrder[o.id]))
+            .toList()
+          ..sort(
+            (CustomerOrder a, CustomerOrder b) =>
+                b.createdAt.compareTo(a.createdAt),
+          );
     return sorted;
   }
 
@@ -150,12 +153,11 @@ class MemoryCustomerDatabase implements CustomerDatabaseBackend {
 
   @override
   Future<List<CustomerNotification>> getNotifications() async {
-    final List<CustomerNotification> sorted = List<CustomerNotification>.from(
-      _notifications,
-    )..sort(
-        (CustomerNotification a, CustomerNotification b) =>
-            b.createdAt.compareTo(a.createdAt),
-      );
+    final List<CustomerNotification> sorted =
+        List<CustomerNotification>.from(_notifications)..sort(
+          (CustomerNotification a, CustomerNotification b) =>
+              b.createdAt.compareTo(a.createdAt),
+        );
     return sorted;
   }
 

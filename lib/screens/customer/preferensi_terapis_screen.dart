@@ -137,11 +137,7 @@ class _PreferensiTerapisScreenState extends State<PreferensiTerapisScreen> {
             children: <Widget>[
               const Row(
                 children: <Widget>[
-                  Icon(
-                    Icons.edit_note_rounded,
-                    size: 18,
-                    color: PkColors.teal,
-                  ),
+                  Icon(Icons.edit_note_rounded, size: 18, color: PkColors.teal),
                   SizedBox(width: 6),
                   Text(
                     'Catatan Khusus Terapis (Opsional)',

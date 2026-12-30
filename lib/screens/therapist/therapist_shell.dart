@@ -151,8 +151,8 @@ class _OrdersTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Pastikan sakelar “Siap Menerima Pesanan” di Beranda aktif. '
-                  'Pesanan baru akan diumumkan lewat suara & getar.',
+                  'Pesanan baru akan muncul di sini dan diumumkan lewat '
+                  'suara & getar.',
                   style: TextStyle(
                     fontFamily: PkTheme.fontFamily,
                     fontSize: 13.5,
@@ -162,13 +162,13 @@ class _OrdersTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 PkPrimaryButton(
-                  label: 'Simulasikan Panggilan Masuk',
+                  label: 'Uji Coba Panggilan Masuk',
                   icon: Icons.phone_in_talk_rounded,
                   iconLeading: true,
                   background: PkColors.teal,
                   height: 54,
                   onPressed: () => _simulate(context),
-                  semanticLabel: 'Simulasikan panggilan pesanan masuk',
+                  semanticLabel: 'Uji coba panggilan pesanan masuk',
                 ),
               ],
             ),
@@ -268,14 +268,6 @@ class _AccountTab extends StatelessWidget {
                   label: 'MASUK SEBAGAI MITRA',
                   background: PkColors.indigoSoft2,
                   foreground: PkColors.indigoInk,
-                ),
-                const SizedBox(height: 16),
-                const PkInfoPanel(
-                  icon: Icons.info_outline_rounded,
-                  text:
-                      'Halaman akun lengkap (verifikasi sertifikat, rekening '
-                      'pencairan, pengaturan aksesibilitas) menyusul di '
-                      'iterasi berikutnya.',
                 ),
               ],
             ),
