@@ -5,7 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:pijat_kita/app.dart';
 import 'package:pijat_kita/data/auth/auth_database.dart';
 import 'package:pijat_kita/data/auth/auth_store.dart';
+import 'package:pijat_kita/data/customer_store.dart';
+import 'package:pijat_kita/data/therapist_store.dart';
 import 'package:pijat_kita/models/booking.dart';
+import 'package:pijat_kita/models/customer_models.dart';
 import 'package:pijat_kita/router/app_router.dart';
 import 'package:pijat_kita/screens/customer/jadwal_screen.dart';
 import 'package:pijat_kita/screens/customer/ulasan_screen.dart';
@@ -50,6 +53,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     SharedPreferences.setMockInitialValues(<String, Object>{});
+    await CustomerStore.resetForTesting();
     final AuthStore auth = AuthStore.resetForTesting(
       seedDemoAccounts: seedDemo,
     );
@@ -64,6 +68,9 @@ void main() {
       );
       expect(error, isNull, reason: 'login akun demo gagal');
     }
+
+    TherapistStore.resetForTesting();
+    await TherapistStore.instance.ensureLoaded();
 
     await tester.pumpWidget(const PijatKitaApp());
     await tester.pumpAndSettle();
@@ -573,8 +580,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pumpAndSettle();
 
-    // 11. lacak
-    expect(find.text('Terapis Dalam Perjalanan'), findsOneWidget);
+    // 11. lacak — pesanan menunggu konfirmasi terapis
+    expect(find.text('Menunggu Konfirmasi Terapis'), findsOneWidget);
     expect(find.text('4892'), findsOneWidget);
     await tester.tap(find.text('Beri Ulasan Terapis'));
     await tester.pumpAndSettle();
@@ -611,7 +618,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Tab Riwayat'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Riwayat sesi pijat'), findsOneWidget);
+    expect(find.textContaining('Riwayat sesi pijat'), findsWidgets);
 
     await tester.tap(find.bySemanticsLabel('Tab Profil'));
     await tester.pumpAndSettle();
@@ -704,22 +711,61 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Tab Jadwal'));
     await tester.pumpAndSettle();
     expect(find.text('Jadwal Terapis'), findsOneWidget);
-    expect(find.text('Total 3 Sesi'), findsOneWidget);
-    expect(find.text('Pijat Relaksasi 90 Mnt'), findsOneWidget);
-    expect(find.text('Pijat Refleksi 60 Mnt'), findsOneWidget);
+    expect(find.text('Total 0 Sesi'), findsOneWidget);
+    expect(find.text('Belum ada sesi hari ini'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Tab Saldo'));
     await tester.pumpAndSettle();
     expect(find.text('Dompet Pendapatan'), findsOneWidget);
-    expect(find.text('Rp 350.000'), findsOneWidget);
-    expect(find.text('Rp 280.000'), findsOneWidget);
-    expect(find.text('Rp 70.000'), findsOneWidget);
+    expect(find.text('Rp 0'), findsWidgets);
 
     await tester.tap(find.bySemanticsLabel('Tab Akun'));
     await tester.pumpAndSettle();
     expect(find.text('Slamet Riyadi'), findsOneWidget);
     expect(find.textContaining('0812-9876-5432'), findsOneWidget);
     expect(find.text('MASUK SEBAGAI MITRA'), findsOneWidget);
+  });
+
+  testWidgets('Pesanan pelanggan langsung masuk daftar panggilan terapis', (
+    tester,
+  ) async {
+    await pumpApp(tester, signedIn: true, mitra: true);
+
+    // Pelanggan memesan (store yang sama dipakai kedua peran).
+    final CustomerOrder order = await CustomerStore.instance
+        .createOrderFromDraft(BookingDraft());
+    expect(order.status, OrderStatus.waitingTherapist);
+
+    await tester.tap(find.bySemanticsLabel('Tab Pesanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Panggilan masuk (1)'), findsOneWidget);
+    expect(find.textContaining('Pijat Relaksasi'), findsWidgets);
+
+    await tester.tap(
+      find.bySemanticsLabel('Pesanan masuk Pijat Relaksasi 90 menit'),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Pesanan Baru'), findsOneWidget);
+    expect(find.text('Kode pesanan ${order.orderCode}'), findsOneWidget);
+    expect(find.text('Pijat Relaksasi'), findsOneWidget);
+    expect(find.text('90 Menit'), findsOneWidget);
+  });
+
+  testWidgets('Sakelar siap menerima tetap mati setelah refresh', (
+    tester,
+  ) async {
+    await pumpApp(tester, signedIn: true, mitra: true);
+
+    await tester.tap(find.bySemanticsLabel('Sakelar siap menerima pesanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nonaktif'), findsOneWidget);
+
+    // "Refresh": TherapistStore baru membaca state dari penyimpanan.
+    final TherapistStore reloaded = TherapistStore.resetForTesting();
+    await reloaded.ensureLoaded();
+    expect(reloaded.available, isFalse);
   });
 
   testWidgets('Keluar dari tab Akun mitra menghapus sesi', (tester) async {
@@ -770,9 +816,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pump(const Duration(milliseconds: 400));
 
-    // T05 — Pesanan diterima.
+    // T05 — Pesanan diterima (data pemesan dari database pelanggan).
     expect(find.text('Pesanan Diterima'), findsOneWidget);
-    expect(find.text('Bapak Hendra Pratama'), findsOneWidget);
+    expect(find.text('Budi Santoso'), findsOneWidget);
+    expect(find.text('Pukul 14:00 WIB'), findsOneWidget);
     await tester.tap(
       find.bySemanticsLabel('Panggil pendamping untuk dijemput ke lokasi'),
     );
@@ -798,23 +845,51 @@ void main() {
 
     // T08 — Tiba di lokasi.
     expect(find.text('Sudah Tiba di Lokasi'), findsOneWidget);
-    expect(find.text('Kamar 402, Lt. 4'), findsOneWidget);
-    await tester.tap(find.text('Mulai Layanan'));
-    await tester.pumpAndSettle();
-
-    // T09 — Layanan berlangsung.
-    expect(find.text('Layanan Berlangsung'), findsOneWidget);
-    expect(find.text('52:30'), findsOneWidget);
-    await tester.tap(find.text('Selesaikan Layanan'));
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pumpAndSettle();
-
-    // Kembali ke /mitra (bukan splash) + snackbar saldo.
-    expect(find.text('Dashboard Terapis'), findsOneWidget);
     expect(
-      find.text('Layanan selesai. Saldo bertambah Rp144.000.'),
+      find.text('Rumah pagar putih sebelah warung Bu Ida'),
       findsOneWidget,
     );
+    await tester.tap(find.text('Mulai Layanan'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // T09 — Layanan berlangsung (timer nyata, berjalan tiap detik).
+    expect(find.textContaining('Pijat Relaksasi •'), findsOneWidget);
+    expect(find.text('SESI AKTIF'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (Widget w) =>
+            w is Text &&
+            w.data != null &&
+            RegExp(r'^\d{2}:\d{2}$').hasMatch(w.data!),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Selesaikan Layanan'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    // Kembali ke /mitra (bukan splash) + snackbar saldo 80% dari Rp140.000.
+    expect(find.text('Dashboard Terapis'), findsOneWidget);
+    expect(
+      find.text('Layanan selesai. Saldo bertambah Rp112.000.'),
+      findsOneWidget,
+    );
+
+    // Saldo & jadwal sekarang terisi dari sesi yang baru selesai.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Tab Saldo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rp 140.000'), findsOneWidget);
+    expect(find.text('Rp 112.000'), findsOneWidget);
+    expect(find.text('Rp 28.000'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Tab Jadwal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Total 1 Sesi'), findsOneWidget);
+    expect(find.text('Pijat Relaksasi 90 Mnt'), findsOneWidget);
+    expect(find.text('Selesai'), findsOneWidget);
   });
 
   testWidgets('Pesanan masuk: tolak mengembalikan ke Beranda terapis', (
@@ -845,15 +920,22 @@ void main() {
   ) async {
     await pumpApp(tester, signedIn: true, mitra: true);
 
+    final CustomerOrder order = await TherapistStore.instance.createDemoOrder();
+    await TherapistStore.instance.accept(order.id);
+    await TherapistStore.instance.startService();
+
     Navigator.of(tester.element(find.text('Dashboard Terapis'))).push(
-      MaterialPageRoute<void>(builder: (_) => const LayananBerlangsungScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => LayananBerlangsungScreen(orderId: order.id),
+      ),
     );
-    await tester.pumpAndSettle();
-    expect(find.text('Layanan Berlangsung'), findsOneWidget);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('Pijat Relaksasi •'), findsOneWidget);
 
     await tester.tap(find.text('Selesaikan Layanan'));
-    await tester.pump(const Duration(milliseconds: 700));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 400));
 
     expect(find.text('Dashboard Terapis'), findsOneWidget);
     expect(find.text('Mulai'), findsNothing);

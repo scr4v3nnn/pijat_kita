@@ -7,7 +7,9 @@ import 't_pesanan_diterima_screen.dart';
 
 /// T04 — Konfirmasi pesanan eyes-free (suara / nada / getar).
 class KonfirmasiSuaraScreen extends StatefulWidget {
-  const KonfirmasiSuaraScreen({super.key});
+  const KonfirmasiSuaraScreen({super.key, required this.orderId});
+
+  final String orderId;
 
   @override
   State<KonfirmasiSuaraScreen> createState() => _KonfirmasiSuaraScreenState();
@@ -48,7 +50,9 @@ class _KonfirmasiSuaraScreenState extends State<KonfirmasiSuaraScreen> {
     setState(() => _busy = false);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const PesananDiterimaScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => PesananDiterimaScreen(orderId: widget.orderId),
+      ),
     );
   }
 

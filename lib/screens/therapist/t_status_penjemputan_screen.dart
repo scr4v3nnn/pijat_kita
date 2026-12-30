@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/therapist_store.dart';
 import '../../models/therapist.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -9,7 +10,9 @@ import 't_tiba_di_lokasi_screen.dart';
 
 /// T07 — Status penjemputan (pendamping menuju Anda).
 class StatusPenjemputanScreen extends StatefulWidget {
-  const StatusPenjemputanScreen({super.key});
+  const StatusPenjemputanScreen({super.key, required this.orderId});
+
+  final String orderId;
 
   @override
   State<StatusPenjemputanScreen> createState() =>
@@ -35,9 +38,13 @@ class _StatusPenjemputanScreenState extends State<StatusPenjemputanScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 900));
     if (!mounted) return;
     setState(() => _busy = false);
+    await TherapistStore.instance.markArrived();
+    if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const TibaDiLokasiScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => TibaDiLokasiScreen(orderId: widget.orderId),
+      ),
     );
   }
 

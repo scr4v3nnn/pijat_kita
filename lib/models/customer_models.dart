@@ -345,6 +345,7 @@ class CustomerOrder {
     DateTime? updatedAt,
     OrderReview? review,
     int? etaMinutes,
+    String? therapistName,
   }) {
     return CustomerOrder(
       id: id,
@@ -367,7 +368,7 @@ class CustomerOrder {
       paymentId: paymentId,
       paymentTitle: paymentTitle,
       paymentChannel: paymentChannel,
-      therapistName: therapistName,
+      therapistName: therapistName ?? this.therapistName,
       therapistRating: therapistRating,
       therapistCertification: therapistCertification,
       companionName: companionName,

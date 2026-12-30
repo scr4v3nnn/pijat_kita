@@ -81,7 +81,7 @@ void main() {
         expect(store.activeOrders.length, 1);
         expect(store.historyOrders, isEmpty);
         expect(created.therapistName, 'Ibu Sari Dewi');
-        expect(created.status, OrderStatus.onTheWay);
+        expect(created.status, OrderStatus.waitingTherapist);
 
         await store.updateOrderStatus(created.id, OrderStatus.arrived);
         expect(store.findOrderById(created.id)?.status, OrderStatus.arrived);
@@ -162,7 +162,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 900));
       await tester.pumpAndSettle();
 
-      // LacakScreen tampil dengan pesanan live.
+      // LacakScreen tampil dengan pesanan live (menunggu terapis).
+      expect(find.text('Menunggu Konfirmasi Terapis'), findsOneWidget);
+
+      // Simulasi terapis menerima pesanan (di aplikasi: dari akun mitra).
+      await CustomerStore.instance.updateOrderStatus(
+        CustomerStore.instance.activeOrders.first.id,
+        OrderStatus.onTheWay,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Terapis Dalam Perjalanan'), findsOneWidget);
       expect(find.text('Tandai Sudah Tiba'), findsOneWidget);
 

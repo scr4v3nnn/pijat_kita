@@ -325,7 +325,7 @@ class CustomerStore extends ChangeNotifier {
       pin: therapist.pin,
       etaMinutes: therapist.etaMinutes,
       notes: draft.notes,
-      status: OrderStatus.onTheWay,
+      status: OrderStatus.waitingTherapist,
       createdAt: now,
       updatedAt: now,
     );
@@ -337,10 +337,10 @@ class CustomerStore extends ChangeNotifier {
     await _backend.insertNotification(
       CustomerNotification(
         id: _nextId('notif'),
-        title: 'Pesanan $code Dikonfirmasi',
+        title: 'Pesanan $code Dibuat',
         body:
-            '${therapist.name} didampingi ${therapist.companion} sedang '
-            'menuju lokasi Anda (${draft.serviceSummary}). PIN tiba: ${therapist.pin}.',
+            'Pembayaran diterima. Sedang menghubungkan Anda dengan terapis '
+            'terdekat (${draft.serviceSummary}).',
         category: 'order',
         isRead: false,
         createdAt: now,
@@ -351,6 +351,16 @@ class CustomerStore extends ChangeNotifier {
     _notifications = await _backend.getNotifications();
     notifyListeners();
     return order;
+  }
+
+  /// Menetapkan nama terapis yang menerima pesanan.
+  Future<void> assignTherapist(String orderId, String name) async {
+    await ensureLoaded();
+    final CustomerOrder? order = findOrderById(orderId);
+    if (order == null) return;
+    await _backend.upsertOrder(order.copyWith(therapistName: name));
+    _orders = await _backend.getOrders();
+    notifyListeners();
   }
 
   /// Memperbarui status pesanan (misalnya Dalam Perjalanan -> Tiba -> Berlangsung).

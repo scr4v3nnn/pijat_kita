@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../models/therapist.dart';
+import '../../data/customer_store.dart';
+import '../../models/customer_models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_flow.dart';
@@ -9,135 +10,155 @@ import 't_panggil_pendamping_screen.dart';
 
 /// T05 — Pesanan diterima (detail pesanan aktif).
 class PesananDiterimaScreen extends StatelessWidget {
-  const PesananDiterimaScreen({super.key});
+  const PesananDiterimaScreen({super.key, required this.orderId});
+
+  final String orderId;
 
   @override
   Widget build(BuildContext context) {
-    const IncomingOrder o = mockIncomingOrder;
-    return PkFlowScaffold(
-      title: 'Detail Pesanan Aktif',
-      trailing: PkProfileDot(
-        onTap: () =>
-            ScaffoldMessenger.of(context)
+    return ListenableBuilder(
+      listenable: CustomerStore.instance,
+      builder: (BuildContext context, Widget? _) {
+        final CustomerOrder? o = CustomerStore.instance.findOrderById(orderId);
+        if (o == null) {
+          return const Scaffold(
+            body: Center(child: Text('Pesanan tidak ditemukan.')),
+          );
+        }
+        final String customerName = CustomerStore.instance.account.name;
+        return PkFlowScaffold(
+          title: 'Detail Pesanan Aktif',
+          trailing: PkProfileDot(
+            onTap: () => ScaffoldMessenger.of(context)
                 .showSnackBar(const SnackBar(content: Text('Profil terapis.'))),
-      ),
-      footer: PkBottomCta(
-        child: _CompanionCta(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const PanggilPendampingScreen(),
+          ),
+          footer: PkBottomCta(
+            child: _CompanionCta(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PanggilPendampingScreen(orderId: orderId),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
-      children: <Widget>[
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
           children: <Widget>[
-            const PkChip(
-              label: 'PESANAN TERKONFIRMASI',
-              dot: true,
-              background: PkColors.greenOkSoft,
-              foreground: Color(0xFF067647),
-              dotColor: Color(0xFF10B981),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                const PkChip(
+                  label: 'PESANAN TERKONFIRMASI',
+                  dot: true,
+                  background: PkColors.greenOkSoft,
+                  foreground: Color(0xFF067647),
+                  dotColor: Color(0xFF10B981),
+                ),
+                const PkChip(
+                  label: 'STATUS AKTIF',
+                  background: Color(0xFFE4E9F4),
+                  foreground: PkColors.inkSoft,
+                ),
+              ],
             ),
-            const PkChip(
-              label: 'STATUS AKTIF',
-              background: Color(0xFFE4E9F4),
-              foreground: PkColors.inkSoft,
+            const SizedBox(height: 16),
+            Semantics(
+              header: true,
+              child: const Text(
+                'Pesanan Diterima',
+                style: TextStyle(
+                  fontFamily: PkTheme.fontFamily,
+                  fontSize: 25,
+                  fontWeight: FontWeight.w800,
+                  height: 1.18,
+                  letterSpacing: -0.4,
+                  color: PkColors.inkTitle,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Rincian pemesan telah tersimpan ke jadwal.',
+              style: PkTheme.lead,
+            ),
+            const SizedBox(height: 18),
+
+            // ---- Detail pemesan ----
+            PkCard(
+              radius: 16,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: <Widget>[
+                  _DetailRow(
+                    icon: Icons.person_rounded,
+                    label: 'Nama Pemesan',
+                    value: customerName,
+                  ),
+                  const Divider(
+                    height: 1,
+                    color: Color(0xFFEDF1F7),
+                    indent: 62,
+                  ),
+                  _DetailRow(
+                    icon: Icons.location_on_rounded,
+                    label: 'Alamat Singkat',
+                    value: o.addressShort,
+                  ),
+                  const Divider(
+                    height: 1,
+                    color: Color(0xFFEDF1F7),
+                    indent: 62,
+                  ),
+                  _DetailRow(
+                    icon: Icons.access_time_filled_rounded,
+                    label: 'Jam Mulai',
+                    value: 'Pukul ${o.scheduleTime} WIB',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // ---- Pemberitahuan pendamping ----
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEF3FB),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFFBE1C5),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.support_agent_rounded,
+                      size: 19,
+                      color: Color(0xFF8A4B20),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Pendamping resmi Anda siap mengantar ke titik lokasi.',
+                      style: TextStyle(
+                        fontFamily: PkTheme.fontFamily,
+                        fontSize: 13,
+                        height: 1.4,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF334155),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
-        ),
-        const SizedBox(height: 16),
-        Semantics(
-          header: true,
-          child: const Text(
-            'Pesanan Diterima',
-            style: TextStyle(
-              fontFamily: PkTheme.fontFamily,
-              fontSize: 25,
-              fontWeight: FontWeight.w800,
-              height: 1.18,
-              letterSpacing: -0.4,
-              color: PkColors.inkTitle,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Rincian pemesan telah tersimpan ke jadwal.',
-          style: PkTheme.lead,
-        ),
-        const SizedBox(height: 18),
-
-        // ---- Detail pemesan ----
-        PkCard(
-          radius: 16,
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            children: <Widget>[
-              _DetailRow(
-                icon: Icons.person_rounded,
-                label: 'Nama Pemesan',
-                value: o.customerName,
-              ),
-              const Divider(height: 1, color: Color(0xFFEDF1F7), indent: 62),
-              _DetailRow(
-                icon: Icons.location_on_rounded,
-                label: 'Alamat Singkat',
-                value: o.addressShort,
-              ),
-              const Divider(height: 1, color: Color(0xFFEDF1F7), indent: 62),
-              _DetailRow(
-                icon: Icons.access_time_filled_rounded,
-                label: 'Jam Mulai',
-                value: o.startTimeLabel,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // ---- Pemberitahuan pendamping ----
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: const Color(0xFFEEF3FB),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(
-            children: <Widget>[
-              Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFFBE1C5),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.support_agent_rounded,
-                  size: 19,
-                  color: Color(0xFF8A4B20),
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Text(
-                  'Pendamping resmi Anda siap mengantar ke titik lokasi.',
-                  style: TextStyle(
-                    fontFamily: PkTheme.fontFamily,
-                    fontSize: 13,
-                    height: 1.4,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF334155),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }

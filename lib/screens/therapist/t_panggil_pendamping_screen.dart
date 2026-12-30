@@ -9,7 +9,9 @@ import 't_status_penjemputan_screen.dart';
 
 /// T06 — Panggil pendamping (tombol oranye besar, ketuk dua kali).
 class PanggilPendampingScreen extends StatefulWidget {
-  const PanggilPendampingScreen({super.key});
+  const PanggilPendampingScreen({super.key, required this.orderId});
+
+  final String orderId;
 
   @override
   State<PanggilPendampingScreen> createState() =>
@@ -34,7 +36,9 @@ class _PanggilPendampingScreenState extends State<PanggilPendampingScreen> {
     setState(() => _calling = false);
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const StatusPenjemputanScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => StatusPenjemputanScreen(orderId: widget.orderId),
+      ),
     );
   }
 
