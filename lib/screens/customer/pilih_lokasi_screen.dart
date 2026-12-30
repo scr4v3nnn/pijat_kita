@@ -1,38 +1,107 @@
 import 'package:flutter/material.dart';
 
+import '../../data/customer_store.dart';
 import '../../models/booking.dart';
+import '../../models/customer_models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_flow.dart';
 import '../../widgets/pk_illustrations.dart';
 import '../../widgets/pk_widgets.dart';
+import 'customer_sheets.dart';
 import 'preferensi_terapis_screen.dart';
 
 /// 07 — Tentukan lokasi layanan (langkah 3 dari 5).
-class PilihLokasiScreen extends StatelessWidget {
+class PilihLokasiScreen extends StatefulWidget {
   const PilihLokasiScreen({super.key, required this.draft});
 
   final BookingDraft draft;
 
-  void _next(BuildContext context) {
+  @override
+  State<PilihLokasiScreen> createState() => _PilihLokasiScreenState();
+}
+
+class _PilihLokasiScreenState extends State<PilihLokasiScreen> {
+  int _gpsAccuracy = 3;
+  bool _highContrastMap = CustomerStore.instance.settings.highContrastMap;
+
+  void _next() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PreferensiTerapisScreen(draft: draft),
+        builder: (_) => PreferensiTerapisScreen(draft: widget.draft),
       ),
     );
   }
 
+  Future<void> _pickAddress() async {
+    final SavedAddress? picked = await showAddressPickerSheet(
+      context,
+      selectedLabel: widget.draft.addressLabel,
+      persistAsPrimary: false,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      widget.draft
+        ..addressLabel = picked.label
+        ..addressShort = picked.addressShort
+        ..addressFull = picked.addressFull
+        ..addressNote = picked.note;
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Alamat layanan diubah ke ${picked.label}.')),
+      );
+  }
+
+  void _refreshGps() {
+    setState(() => _gpsAccuracy = _gpsAccuracy == 3 ? 2 : 3);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Lokasi GPS diperbarui (akurasi ±${_gpsAccuracy}m).',
+          ),
+        ),
+      );
+  }
+
+  Future<void> _toggleMapLayer() async {
+    final bool next = !_highContrastMap;
+    setState(() => _highContrastMap = next);
+    await CustomerStore.instance.updateSettings(
+      CustomerStore.instance.settings.copyWith(highContrastMap: next),
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            next
+                ? 'Lapisan peta: Kontras Tinggi (ramah low-vision).'
+                : 'Lapisan peta: Standar.',
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final BookingDraft d = widget.draft;
     return PkFlowScaffold(
       title: 'Lokasi Layanan',
-      trailing: const PkProfileDot(),
+      trailing: PkProfileDot(
+        onTap: () => showQuickCustomerProfileSheet(context),
+      ),
       footer: PkBottomCta(
         child: PkPrimaryButton(
           label: 'Konfirmasi Lokasi',
           icon: Icons.arrow_forward_rounded,
           background: PkColors.teal,
-          onPressed: () => _next(context),
+          onPressed: _next,
+          semanticLabel: 'Konfirmasi lokasi ${d.addressLabel}',
         ),
       ),
       children: <Widget>[
@@ -67,7 +136,20 @@ class PilihLokasiScreen extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: <Widget>[
-                const PkMapCanvas(),
+                ColorFiltered(
+                  colorFilter: _highContrastMap
+                      ? const ColorFilter.matrix(<double>[
+                          1.2, 0, 0, 0, -20,
+                          0, 1.2, 0, 0, -20,
+                          0, 0, 1.2, 0, -20,
+                          0, 0, 0, 1, 0,
+                        ])
+                      : const ColorFilter.mode(
+                          Colors.transparent,
+                          BlendMode.dst,
+                        ),
+                  child: const PkMapCanvas(),
+                ),
                 // Ripple lokasi
                 Center(
                   child: Column(
@@ -121,9 +203,9 @@ class PilihLokasiScreen extends StatelessWidget {
                       color: Colors.white.withValues(alpha: 0.95),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Text(
-                      'GPS Akurasi Tinggi (±3m)',
-                      style: TextStyle(
+                    child: Text(
+                      'GPS Akurasi Tinggi (±${_gpsAccuracy}m)',
+                      style: const TextStyle(
                         fontFamily: PkTheme.fontFamily,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
@@ -141,21 +223,17 @@ class PilihLokasiScreen extends StatelessWidget {
                       _MapButton(
                         icon: Icons.near_me_rounded,
                         color: PkColors.teal,
-                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Lokasi GPS diperbarui.'),
-                          ),
-                        ),
+                        semanticLabel: 'Perbarui titik GPS',
+                        onTap: _refreshGps,
                       ),
                       const SizedBox(height: 8),
                       _MapButton(
                         icon: Icons.layers_outlined,
-                        color: PkColors.inkTitle,
-                        onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Lapisan peta: Standar.'),
-                          ),
-                        ),
+                        color: _highContrastMap
+                            ? PkColors.teal
+                            : PkColors.inkTitle,
+                        semanticLabel: 'Ubah lapisan peta',
+                        onTap: _toggleMapLayer,
                       ),
                     ],
                   ),
@@ -207,15 +285,7 @@ class PilihLokasiScreen extends StatelessWidget {
                           label: 'Ubah alamat layanan',
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () => ScaffoldMessenger.of(context)
-                                .showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      'Mengubah alamat belum tersedia di '
-                                      'prototipe ini.',
-                                    ),
-                                  ),
-                                ),
+                            onTap: _pickAddress,
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 9,
@@ -241,7 +311,7 @@ class PilihLokasiScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      mockCustomer.addressLabel,
+                      d.addressLabel,
                       style: const TextStyle(
                         fontFamily: PkTheme.fontFamily,
                         fontSize: 15,
@@ -251,7 +321,7 @@ class PilihLokasiScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      mockCustomer.addressFull,
+                      d.addressFull,
                       style: const TextStyle(
                         fontFamily: PkTheme.fontFamily,
                         fontSize: 12.5,
@@ -259,37 +329,41 @@ class PilihLokasiScreen extends StatelessWidget {
                         color: PkColors.inkBody,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        const Icon(
-                          Icons.edit_note_rounded,
-                          size: 15,
-                          color: Color(0xFFF59E0B),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text.rich(
-                            TextSpan(
-                              style: const TextStyle(
-                                fontFamily: PkTheme.fontFamily,
-                                fontSize: 12,
-                                height: 1.35,
-                                color: PkColors.inkBody,
-                              ),
-                              children: <InlineSpan>[
-                                const TextSpan(
-                                  text: 'Patokan: ',
-                                  style: TextStyle(fontWeight: FontWeight.w700),
+                    if (d.addressNote.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          const Icon(
+                            Icons.edit_note_rounded,
+                            size: 15,
+                            color: Color(0xFFF59E0B),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text.rich(
+                              TextSpan(
+                                style: const TextStyle(
+                                  fontFamily: PkTheme.fontFamily,
+                                  fontSize: 12,
+                                  height: 1.35,
+                                  color: PkColors.inkBody,
                                 ),
-                                TextSpan(text: mockCustomer.addressNote),
-                              ],
+                                children: <InlineSpan>[
+                                  const TextSpan(
+                                    text: 'Patokan: ',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  TextSpan(text: d.addressNote),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -385,17 +459,19 @@ class _MapButton extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onTap,
+    required this.semanticLabel,
   });
 
   final IconData icon;
   final Color color;
   final VoidCallback onTap;
+  final String semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Kontrol peta',
+      label: semanticLabel,
       child: Material(
         color: Colors.white,
         shape: const CircleBorder(),

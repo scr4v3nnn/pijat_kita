@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../models/booking.dart';
+import '../../models/customer_models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_flow.dart';
 import '../../widgets/pk_widgets.dart';
+import 'customer_sheets.dart';
 import 'jadwal_screen.dart';
 
 /// 08 — Preferensi terapis (langkah 4 dari 5).
@@ -20,9 +22,21 @@ class PreferensiTerapisScreen extends StatefulWidget {
 
 class _PreferensiTerapisScreenState extends State<PreferensiTerapisScreen> {
   late TherapistPreference _selected = widget.draft.preference;
+  late final TextEditingController _notes = TextEditingController(
+    text: widget.draft.notes,
+  );
+
+  @override
+  void dispose() {
+    _notes.dispose();
+    super.dispose();
+  }
 
   void _next() {
-    widget.draft.preference = _selected;
+    widget.draft
+      ..preference = _selected
+      ..notes = _notes.text.trim()
+      ..assignedTherapist = resolveTherapistForPreference(_selected.id);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => JadwalScreen(draft: widget.draft),
@@ -32,9 +46,14 @@ class _PreferensiTerapisScreenState extends State<PreferensiTerapisScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final TherapistInfo previewTherapist = resolveTherapistForPreference(
+      _selected.id,
+    );
     return PkFlowScaffold(
       title: 'Pilih Terapis',
-      trailing: const PkProfileDot(),
+      trailing: PkProfileDot(
+        onTap: () => showQuickCustomerProfileSheet(context),
+      ),
       footer: PkBottomCta(
         note: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -108,7 +127,69 @@ class _PreferensiTerapisScreenState extends State<PreferensiTerapisScreen> {
           ),
           const SizedBox(height: 12),
         ],
-        const SizedBox(height: 6),
+
+        // ---- Catatan opsional ----
+        PkCard(
+          radius: 16,
+          padding: const EdgeInsets.all(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.edit_note_rounded,
+                    size: 18,
+                    color: PkColors.teal,
+                  ),
+                  SizedBox(width: 6),
+                  Text(
+                    'Catatan Khusus Terapis (Opsional)',
+                    style: TextStyle(
+                      fontFamily: PkTheme.fontFamily,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: PkColors.ink,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4FA),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: TextField(
+                  controller: _notes,
+                  maxLines: 2,
+                  maxLength: 120,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: const TextStyle(
+                    fontFamily: PkTheme.fontFamily,
+                    fontSize: 13,
+                    color: PkColors.ink,
+                  ),
+                  decoration: const InputDecoration(
+                    counterText: '',
+                    hintText:
+                        'Contoh: Fokus area bahu & punggung, tekanan sedang',
+                    hintStyle: TextStyle(
+                      fontFamily: PkTheme.fontFamily,
+                      fontSize: 12.5,
+                      color: PkColors.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
 
         // ---- Jaminan ----
         Container(
@@ -134,11 +215,11 @@ class _PreferensiTerapisScreenState extends State<PreferensiTerapisScreen> {
                 ),
               ),
               const SizedBox(width: 13),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
+                    const Text(
                       'Jaminan Profesional & Aman',
                       style: TextStyle(
                         fontFamily: PkTheme.fontFamily,
@@ -147,11 +228,12 @@ class _PreferensiTerapisScreenState extends State<PreferensiTerapisScreen> {
                         color: Color(0xFF0B5F56),
                       ),
                     ),
-                    SizedBox(height: 5),
+                    const SizedBox(height: 5),
                     Text(
                       'Semua terapis netra telah terverifikasi kompetensi '
-                      'teknis & etika profesi bersama pendamping resmi.',
-                      style: TextStyle(
+                      'teknis & etika profesi. Mitra siaga: '
+                      '${previewTherapist.name} (★${previewTherapist.rating}).',
+                      style: const TextStyle(
                         fontFamily: PkTheme.fontFamily,
                         fontSize: 13,
                         height: 1.4,
