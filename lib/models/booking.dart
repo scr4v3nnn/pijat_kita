@@ -131,11 +131,23 @@ class BookingDraft {
     this.time = '14:00',
     this.isNow = true,
     PaymentMethod? payment,
+    String? addressLabel,
+    String? addressShort,
+    String? addressFull,
+    String? addressNote,
+    this.paymentChannel,
+    this.notes = '',
+    this.orderId,
+    this.assignedTherapist,
   }) : service = service ?? mockServices[0],
        duration = duration ?? mockDurations[1],
        preference = preference ?? mockTherapistPreferences[2],
        date = date ?? mockDates[0],
-       payment = payment ?? mockPaymentMethods[0];
+       payment = payment ?? mockPaymentMethods[0],
+       addressLabel = addressLabel ?? mockCustomer.addressLabel,
+       addressShort = addressShort ?? mockCustomer.addressShort,
+       addressFull = addressFull ?? mockCustomer.addressFull,
+       addressNote = addressNote ?? mockCustomer.addressNote;
 
   MassageService service;
   DurationOption duration;
@@ -144,6 +156,14 @@ class BookingDraft {
   String time;
   bool isNow;
   PaymentMethod payment;
+  String addressLabel;
+  String addressShort;
+  String addressFull;
+  String addressNote;
+  String? paymentChannel;
+  String notes;
+  String? orderId;
+  TherapistInfo? assignedTherapist;
 
   static const int transportFee = 15000;
 

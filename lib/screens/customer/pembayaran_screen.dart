@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../../data/customer_store.dart';
 import '../../models/booking.dart';
+import '../../models/customer_models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_flow.dart';
 import '../../widgets/pk_widgets.dart';
 import 'lacak_screen.dart';
 
-/// 12 — Pembayaran.
+/// 12 — Pembayaran (tersambung ke database pesanan pelanggan).
 class PembayaranScreen extends StatefulWidget {
   const PembayaranScreen({super.key, required this.draft});
 
@@ -18,23 +20,55 @@ class PembayaranScreen extends StatefulWidget {
 }
 
 class _PembayaranScreenState extends State<PembayaranScreen> {
+  static const Map<String, List<String>> _channels = <String, List<String>>{
+    'ewallet': <String>['GoPay', 'OVO', 'ShopeePay', 'DANA'],
+    'va': <String>['BCA', 'Mandiri', 'BRI', 'BNI'],
+  };
+
   late PaymentMethod _selected = widget.draft.payment;
+  late String? _channel =
+      widget.draft.paymentChannel ?? _defaultChannelFor(widget.draft.payment.id);
   bool _busy = false;
 
+  String? _defaultChannelFor(String methodId) {
+    final List<String>? list = _channels[methodId];
+    return list == null || list.isEmpty ? null : list.first;
+  }
+
+  void _selectMethod(PaymentMethod method) {
+    setState(() {
+      _selected = method;
+      _channel = _defaultChannelFor(method.id);
+    });
+  }
+
   Future<void> _pay() async {
-    widget.draft.payment = _selected;
+    widget.draft
+      ..payment = _selected
+      ..paymentChannel = _channel;
     setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 700));
+    final Future<CustomerOrder> saveFuture = CustomerStore.instance
+        .createOrderFromDraft(widget.draft);
+    await Future.wait<void>(<Future<void>>[
+      saveFuture,
+      Future<void>.delayed(const Duration(milliseconds: 700)),
+    ]);
+    final CustomerOrder savedOrder = await saveFuture;
     if (!mounted) return;
     setState(() => _busy = false);
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => LacakScreen(draft: widget.draft)),
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            LacakScreen(draft: widget.draft, orderId: savedOrder.id),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final BookingDraft draft = widget.draft;
+    final List<String>? subChannels = _channels[_selected.id];
+
     return PkFlowScaffold(
       title: 'Pembayaran',
       trailing: PkRoundIconButton(
@@ -130,8 +164,78 @@ class _PembayaranScreenState extends State<PembayaranScreen> {
                     foreground: const Color(0xFF0D5C6B),
                   ),
             selected: m.id == _selected.id,
-            onTap: () => setState(() => _selected = m),
+            onTap: () => _selectMethod(m),
           ),
+          if (m.id == _selected.id && subChannels != null) ...<Widget>[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3FBF9),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: PkColors.teal.withValues(alpha: 0.2)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    m.id == 'ewallet'
+                        ? 'PILIH PENYEDIA E-WALLET'
+                        : 'PILIH BANK VIRTUAL ACCOUNT',
+                    style: const TextStyle(
+                      fontFamily: PkTheme.fontFamily,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color: PkColors.tealDeep,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: subChannels.map((String ch) {
+                      final bool active = ch == _channel;
+                      return Semantics(
+                        button: true,
+                        selected: active,
+                        label: 'Pilih $ch',
+                        child: GestureDetector(
+                          onTap: () => setState(() => _channel = ch),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 13,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active ? PkColors.teal : PkColors.surface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: active
+                                    ? PkColors.teal
+                                    : PkColors.hairline,
+                              ),
+                            ),
+                            child: Text(
+                              ch,
+                              style: TextStyle(
+                                fontFamily: PkTheme.fontFamily,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: active ? Colors.white : PkColors.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
         ],
         const SizedBox(height: 4),

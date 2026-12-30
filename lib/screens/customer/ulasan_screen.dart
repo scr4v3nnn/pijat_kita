@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../data/customer_store.dart';
 import '../../models/booking.dart';
+import '../../models/customer_models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_flow.dart';
 import '../../widgets/pk_widgets.dart';
 
-/// 13 — Ulasan setelah sesi selesai.
+/// 13 — Ulasan setelah sesi selesai (tersimpan ke database lokal).
 class UlasanScreen extends StatefulWidget {
-  const UlasanScreen({super.key, required this.draft});
+  const UlasanScreen({super.key, required this.draft, this.orderId});
 
   final BookingDraft draft;
+  final String? orderId;
 
   @override
   State<UlasanScreen> createState() => _UlasanScreenState();
@@ -42,13 +45,21 @@ class _UlasanScreenState extends State<UlasanScreen> {
   int _rating = 5;
   bool _busy = false;
 
+  String? get _effectiveOrderId => widget.orderId ?? widget.draft.orderId;
+
   @override
   void dispose() {
     _note.dispose();
     super.dispose();
   }
 
-  void _finish({required bool sent}) {
+  Future<void> _finish({required bool sent}) async {
+    if (!sent) {
+      await CustomerStore.instance.completeOrderWithoutReview(
+        _effectiveOrderId,
+      );
+    }
+    if (!mounted) return;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     Navigator.of(
       context,
@@ -69,16 +80,33 @@ class _UlasanScreenState extends State<UlasanScreen> {
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await Future.wait<void>(<Future<void>>[
+      CustomerStore.instance.submitReview(
+        orderId: _effectiveOrderId,
+        draft: widget.draft,
+        rating: _rating,
+        likedTags: _liked.toList(),
+        comment: _note.text,
+      ),
+      Future<void>.delayed(const Duration(milliseconds: 600)),
+    ]);
     if (!mounted) return;
     setState(() => _busy = false);
-    _finish(sent: true);
+    await _finish(sent: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final BookingDraft d = widget.draft;
-    final TherapistInfo t = mockTherapist;
+    final CustomerOrder? existingOrder = CustomerStore.instance.findOrderById(
+      _effectiveOrderId,
+    );
+    final String therapistName =
+        existingOrder?.therapistName ??
+        d.assignedTherapist?.name ??
+        mockTherapist.name;
+    final String locationTag =
+        existingOrder?.addressLabel ?? d.addressLabel;
 
     return PkFlowScaffold(
       title: 'Ulasan',
@@ -175,7 +203,7 @@ class _UlasanScreenState extends State<UlasanScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      '${t.name} M.',
+                      therapistName,
                       style: const TextStyle(
                         fontFamily: PkTheme.fontFamily,
                         fontSize: 16,
@@ -184,15 +212,15 @@ class _UlasanScreenState extends State<UlasanScreen> {
                       ),
                     ),
                     const SizedBox(height: 5),
-                    PkTagBadge(
+                    const PkTagBadge(
                       label: 'Sertifikasi',
                       icon: Icons.workspace_premium_rounded,
-                      background: const Color(0xFFFCE7D6),
-                      foreground: const Color(0xFF6A2E0B),
+                      background: Color(0xFFFCE7D6),
+                      foreground: Color(0xFF6A2E0B),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '${d.service.name} ${d.duration.minutes} Menit • Kebayoran',
+                      '${d.service.name} ${d.duration.minutes} Menit • $locationTag',
                       style: const TextStyle(
                         fontFamily: PkTheme.fontFamily,
                         fontSize: 12.5,
@@ -372,12 +400,12 @@ class _UlasanScreenState extends State<UlasanScreen> {
                     height: 1.4,
                     color: PkColors.ink,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     counterText: '',
                     hintText:
                         'Tulis apresiasi atau catatan hangat untuk '
-                        'Pak Slamet & tim pendamping...',
-                    hintStyle: TextStyle(
+                        '$therapistName & tim pendamping...',
+                    hintStyle: const TextStyle(
                       fontFamily: PkTheme.fontFamily,
                       fontSize: 12.5,
                       height: 1.4,

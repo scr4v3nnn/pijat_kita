@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../data/customer_store.dart';
 import '../../models/booking.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_flow.dart';
 import '../../widgets/pk_widgets.dart';
+import 'customer_sheets.dart';
 import 'pilih_lokasi_screen.dart';
 
 /// 06 — Pilih durasi (langkah 2 dari 5).
@@ -29,11 +31,30 @@ class _PilihDurasiScreenState extends State<PilihDurasiScreen> {
     );
   }
 
+  void _readOptions() {
+    final String summary = mockDurations
+        .map((DurationOption d) => '${d.minutes} menit ${rupiah(d.price)}')
+        .join(', ');
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Layanan ${widget.draft.service.name}. Pilihan durasi: $summary. '
+            'Saat ini terpilih ${_selected.label}.',
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bool voiceOn = CustomerStore.instance.settings.voiceNarration;
     return PkFlowScaffold(
       title: 'Pilih Durasi',
-      trailing: PkProfileDot(),
+      trailing: PkProfileDot(
+        onTap: () => showQuickCustomerProfileSheet(context),
+      ),
       footer: PkBottomCta(
         child: PkPrimaryButton(
           label: 'Lanjut ke Lokasi',
@@ -146,9 +167,13 @@ class _PilihDurasiScreenState extends State<PilihDurasiScreen> {
         Container(
           padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
           decoration: BoxDecoration(
-            color: PkColors.surface,
+            color: voiceOn ? const Color(0xFFF1FBF9) : PkColors.surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: PkColors.hairline),
+            border: Border.all(
+              color: voiceOn
+                  ? PkColors.teal.withValues(alpha: 0.4)
+                  : PkColors.hairline,
+            ),
           ),
           child: Row(
             children: <Widget>[
@@ -158,15 +183,30 @@ class _PilihDurasiScreenState extends State<PilihDurasiScreen> {
                 color: PkColors.teal,
               ),
               const SizedBox(width: 9),
-              const Expanded(
-                child: Text(
-                  'Bantuan Suara & Narasi',
-                  style: TextStyle(
-                    fontFamily: PkTheme.fontFamily,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: PkColors.ink,
-                  ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const Text(
+                      'Bantuan Suara & Narasi',
+                      style: TextStyle(
+                        fontFamily: PkTheme.fontFamily,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: PkColors.ink,
+                      ),
+                    ),
+                    if (voiceOn)
+                      const Text(
+                        'Narasi otomatis aktif',
+                        style: TextStyle(
+                          fontFamily: PkTheme.fontFamily,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: PkColors.teal,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               Semantics(
@@ -177,14 +217,7 @@ class _PilihDurasiScreenState extends State<PilihDurasiScreen> {
                   borderRadius: BorderRadius.circular(10),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
-                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Membacakan pilihan: 60 menit Rp100.000, 90 menit '
-                          'Rp140.000, 120 menit Rp180.000.',
-                        ),
-                      ),
-                    ),
+                    onTap: _readOptions,
                     child: const Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: 10,
@@ -246,7 +279,7 @@ class _DurationCard extends StatelessWidget {
             duration: const Duration(milliseconds: 180),
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFFF5F8FF) : PkColors.surface,
+              color: selected ? const Color(0xFFF3FBF9) : PkColors.surface,
               borderRadius: BorderRadius.circular(17),
               border: Border.all(
                 color: selected ? PkColors.teal : const Color(0xFFEEEEF7),

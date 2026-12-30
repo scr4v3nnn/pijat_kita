@@ -18,6 +18,15 @@ class JadwalScreen extends StatefulWidget {
 }
 
 class _JadwalScreenState extends State<JadwalScreen> {
+  static const List<String> _allTimes = <String>[
+    '10:00',
+    '12:00',
+    '14:00',
+    '16:30',
+    '19:00',
+    '20:30',
+  ];
+
   late bool _isNow = widget.draft.isNow;
   late ScheduleDate _date = widget.draft.date;
   late String _time = widget.draft.time;
@@ -114,6 +123,7 @@ class _JadwalScreenState extends State<JadwalScreen> {
             child: _DateTimePanel(
               date: _date,
               time: _time,
+              times: _allTimes,
               onDate: (ScheduleDate d) => setState(() => _date = d),
               onTime: (String t) => setState(() => _time = t),
             ),
@@ -184,11 +194,11 @@ class _ScheduleOption extends StatelessWidget {
             duration: const Duration(milliseconds: 180),
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: const Color(0xFFF7FBFB),
+              color: selected ? const Color(0xFFF3FBF9) : PkColors.surface,
               borderRadius: BorderRadius.circular(15),
               border: Border.all(
                 color: selected
-                    ? PkColors.teal.withValues(alpha: 0.35)
+                    ? PkColors.teal.withValues(alpha: 0.45)
                     : const Color(0xFFE6EAF2),
                 width: selected ? 1.5 : 1,
               ),
@@ -264,17 +274,21 @@ class _DateTimePanel extends StatelessWidget {
   const _DateTimePanel({
     required this.date,
     required this.time,
+    required this.times,
     required this.onDate,
     required this.onTime,
   });
 
   final ScheduleDate date;
   final String time;
+  final List<String> times;
   final ValueChanged<ScheduleDate> onDate;
   final ValueChanged<String> onTime;
 
   @override
   Widget build(BuildContext context) {
+    final List<String> row1 = times.take(3).toList();
+    final List<String> row2 = times.skip(3).take(3).toList();
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -396,31 +410,39 @@ class _DateTimePanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              for (final String t in mockTimes) ...<Widget>[
-                Expanded(
-                  child: _PickChip(
-                    selected: t == time,
-                    onTap: () => onTime(t),
-                    semanticLabel: 'Jam $t WIB',
-                    child: Text(
-                      t,
-                      style: TextStyle(
-                        fontFamily: PkTheme.fontFamily,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: t == time ? Colors.white : PkColors.ink,
-                      ),
-                    ),
-                  ),
-                ),
-                if (t != mockTimes.last) const SizedBox(width: 8),
-              ],
-            ],
-          ),
+          _buildTimeRow(row1),
+          if (row2.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            _buildTimeRow(row2),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _buildTimeRow(List<String> items) {
+    return Row(
+      children: <Widget>[
+        for (int i = 0; i < items.length; i++) ...<Widget>[
+          Expanded(
+            child: _PickChip(
+              selected: items[i] == time,
+              onTap: () => onTime(items[i]),
+              semanticLabel: 'Jam ${items[i]} WIB',
+              child: Text(
+                items[i],
+                style: TextStyle(
+                  fontFamily: PkTheme.fontFamily,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: items[i] == time ? Colors.white : PkColors.ink,
+                ),
+              ),
+            ),
+          ),
+          if (i != items.length - 1) const SizedBox(width: 8),
+        ],
+      ],
     );
   }
 }
@@ -449,7 +471,7 @@ class _PickChip extends StatelessWidget {
           onTap: onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
-            height: 50,
+            height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected ? PkColors.teal : Colors.white,

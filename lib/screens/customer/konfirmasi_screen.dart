@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/booking.dart';
+import '../../models/customer_models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_flow.dart';
@@ -15,7 +16,9 @@ class KonfirmasiScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final TherapistInfo t = mockTherapist;
+    final TherapistInfo t =
+        draft.assignedTherapist ??
+        resolveTherapistForPreference(draft.preference.id);
     return PkFlowScaffold(
       title: 'Konfirmasi Pesanan',
       trailing: PkRoundIconButton(
@@ -79,7 +82,7 @@ class KonfirmasiScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   _Tile(
-                    icon: Icons.spa_rounded,
+                    icon: draft.service.icon,
                     background: const Color(0xFFE6F2F0),
                     color: PkColors.teal,
                   ),
@@ -115,8 +118,8 @@ class KonfirmasiScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          'Terapi seluruh tubuh & aromaterapi',
-                          style: TextStyle(
+                          draft.service.description,
+                          style: const TextStyle(
                             fontFamily: PkTheme.fontFamily,
                             fontSize: 12,
                             height: 1.35,
@@ -138,7 +141,19 @@ class KonfirmasiScreen extends StatelessWidget {
               _DetailRow(
                 icon: Icons.location_on_outlined,
                 label: 'ALAMAT PANGGILAN',
-                value: 'Jl. Sudirman No. 42, Kebayoran Baru',
+                value: '${draft.addressLabel} • ${draft.addressShort}',
+                subValue: draft.addressNote.isEmpty
+                    ? null
+                    : 'Patokan: ${draft.addressNote}',
+              ),
+              const SizedBox(height: 14),
+              _DetailRow(
+                icon: Icons.person_search_outlined,
+                label: 'PREFERENSI TERAPIS',
+                value: draft.preferenceLabel,
+                subValue: draft.notes.isEmpty
+                    ? null
+                    : 'Catatan: ${draft.notes}',
               ),
               const SizedBox(height: 14),
               Row(
@@ -177,7 +192,7 @@ class KonfirmasiScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Terapis profesional berlisensi BNSP, '
+                          '${t.name} (berlisensi BNSP), '
                           'didampingi ${t.companion}.',
                           style: const TextStyle(
                             fontFamily: PkTheme.fontFamily,
@@ -238,9 +253,9 @@ class KonfirmasiScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  PkTagBadge(
+                  const PkTagBadge(
                     label: 'GRATIS',
-                    background: const Color(0xFFD7F5EC),
+                    background: Color(0xFFD7F5EC),
                     foreground: PkColors.tealDeep,
                   ),
                   const SizedBox(width: 6),
@@ -360,11 +375,13 @@ class _DetailRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.subValue,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final String? subValue;
 
   @override
   Widget build(BuildContext context) {
@@ -393,6 +410,18 @@ class _DetailRow extends StatelessWidget {
                   color: PkColors.ink,
                 ),
               ),
+              if (subValue != null) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  subValue!,
+                  style: const TextStyle(
+                    fontFamily: PkTheme.fontFamily,
+                    fontSize: 11.5,
+                    height: 1.35,
+                    color: PkColors.inkSoft,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

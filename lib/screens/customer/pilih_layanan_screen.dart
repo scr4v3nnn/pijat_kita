@@ -5,6 +5,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_flow.dart';
 import '../../widgets/pk_widgets.dart';
+import 'customer_sheets.dart';
 import 'pilih_durasi_screen.dart';
 
 /// 05 — Pilih layanan (langkah 1 dari 5).
@@ -34,8 +35,7 @@ class _PilihLayananScreenState extends State<PilihLayananScreen> {
     return PkFlowScaffold(
       title: 'Pilih Layanan',
       trailing: PkProfileDot(
-        onTap: () => ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Profil pelanggan.'))),
+        onTap: () => showQuickCustomerProfileSheet(context),
       ),
       footer: PkBottomCta(
         child: PkPrimaryButton(
@@ -90,6 +90,8 @@ class _PilihLayananScreenState extends State<PilihLayananScreen> {
             iconColor: s.isPopular ? PkColors.teal : PkColors.inkSoft,
             title: s.name,
             subtitle: s.description,
+            note: 'Mulai ${rupiah(mockDurations.first.price)} • 60–120 Menit',
+            noteColor: s.id == _selected.id ? PkColors.teal : PkColors.muted,
             badge: s.tag == null
                 ? null
                 : PkTagBadge(
