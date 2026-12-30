@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
+import '../data/auth/auth_store.dart';
+import '../data/auth/auth_user.dart';
 import '../models/app_role.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pk_widgets.dart';
-import 'customer/beranda_screen.dart';
-import 'register_screen.dart';
-import 'therapist/therapist_shell.dart';
+import 'reset_password_dialog.dart';
 
-/// 03 — Masuk akun.
+/// 03 — Masuk akun (validasi ke database akun, sesi tersimpan).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.role = AppRole.pelanggan});
 
@@ -37,7 +38,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String get _digits => _phone.text.trim();
 
-  void _submit() {
+  Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     final String phone = _digits;
     String? phoneErr;
@@ -45,7 +46,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (phone.isEmpty) {
       phoneErr = 'Nomor handphone wajib diisi.';
-    } else if (phone.length < 9 || phone.length > 13) {
+    } else if (!isValidPhone(normalizePhone(phone))) {
       phoneErr = 'Nomor handphone harus 9–13 digit angka.';
     }
     if (_password.text.isEmpty) {
@@ -61,78 +62,50 @@ class _LoginScreenState extends State<LoginScreen> {
     if (phoneErr != null || passErr != null) return;
 
     setState(() => _busy = true);
-    Future<void>.delayed(const Duration(milliseconds: 600), () {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: 'shell'),
-          builder: (_) => widget.role == AppRole.pelanggan
-              ? BerandaScreen(role: widget.role)
-              : const TherapistShell(),
-        ),
-      );
-    });
-  }
-
-  void _openRegister() async {
-    final bool? created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => RegisterScreen(role: widget.role),
-      ),
+    final AuthError? error = await AuthStore.instance.login(
+      phone: phone,
+      password: _password.text,
     );
     if (!mounted) return;
-    if (created == true) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Akun berhasil dibuat. Silakan masuk.')),
-        );
+    setState(() => _busy = false);
+
+    if (error != null) {
+      setState(() {
+        if (error.field == AuthField.phone) {
+          _phoneError = error.message;
+        } else if (error.field == AuthField.password) {
+          _passwordError = error.message;
+        }
+      });
+      if (error.field == AuthField.general) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      return;
     }
+
+    // Route guard juga mengarahkan otomatis; ini memastikan perpindahannya.
+    context.go(homePathForRole(AuthStore.instance.role));
   }
 
-  void _forgotPassword() {
-    showDialog<void>(
+  void _openRegister() {
+    context.push<bool>('/daftar?role=${widget.role.id}');
+  }
+
+  Future<void> _forgotPassword() async {
+    final bool? changed = await showDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        backgroundColor: PkColors.surface,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Lupa kata sandi?',
-          style: TextStyle(
-            fontFamily: PkTheme.fontFamily,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: PkColors.ink,
-          ),
-        ),
-        content: const Text(
-          'Masukkan nomor HP aktif Anda di kolom Nomor Handphone, lalu ketuk '
-          '“Kirim OTP”. Kami akan mengirim OTP suara lewat WhatsApp atau '
-          'panggilan suara.',
-          style: TextStyle(
-            fontFamily: PkTheme.fontFamily,
-            fontSize: 14,
-            height: 1.5,
-            color: PkColors.inkSoft,
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text(
-              'Mengerti',
-              style: TextStyle(
-                fontFamily: PkTheme.fontFamily,
-                fontWeight: FontWeight.w700,
-                color: PkColors.teal,
-              ),
-            ),
-          ),
-        ],
-      ),
+      builder: (BuildContext ctx) => ResetPasswordDialog(initialPhone: _digits),
     );
+    if (!mounted || changed != true) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Kata sandi berhasil diperbarui. Silakan masuk.'),
+        ),
+      );
   }
 
   void _biometric() {
@@ -201,7 +174,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(width: 8),
                             PkRolePill(
                               role: widget.role,
-                              onChange: () => Navigator.of(context).maybePop(),
+                              onChange: () => context.go('/peran'),
                             ),
                           ],
                         ),

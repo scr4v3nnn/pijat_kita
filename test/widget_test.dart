@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pijat_kita/app.dart';
+import 'package:pijat_kita/data/auth/auth_database.dart';
+import 'package:pijat_kita/data/auth/auth_store.dart';
 import 'package:pijat_kita/models/booking.dart';
-import 'package:pijat_kita/screens/customer/beranda_screen.dart';
+import 'package:pijat_kita/router/app_router.dart';
 import 'package:pijat_kita/screens/customer/jadwal_screen.dart';
 import 'package:pijat_kita/screens/customer/ulasan_screen.dart';
 import 'package:pijat_kita/screens/login_screen.dart';
 import 'package:pijat_kita/screens/register_screen.dart';
 import 'package:pijat_kita/screens/role_select_screen.dart';
 import 'package:pijat_kita/screens/therapist/t_layanan_berlangsung_screen.dart';
-import 'package:pijat_kita/screens/therapist/therapist_shell.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _loadAppFonts() async {
   final FontLoader loader = FontLoader('PlusJakartaSans');
@@ -31,14 +34,45 @@ void main() {
 
   setUpAll(_loadAppFonts);
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  /// Pasang aplikasi dengan database auth bersih + penyimpanan sesi dicuci.
+  ///
+  /// [signedIn] langsung memasukkan akun demo (Budi Santoso / Slamet Riyadi)
+  /// lewat AuthStore, sedangkan tes alur UI masuk lewat form.
+  Future<AuthStore> pumpApp(
+    WidgetTester tester, {
+    bool signedIn = false,
+    bool mitra = false,
+    bool seedDemo = true,
+  }) async {
     tester.view.physicalSize = const Size(1170, 2532); // iPhone 390x844 @3x
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final AuthStore auth = AuthStore.resetForTesting(
+      seedDemoAccounts: seedDemo,
+    );
+    await auth.init();
+
+    if (signedIn) {
+      final AuthError? error = await auth.login(
+        phone: mitra ? AuthStore.demoMitraPhone : AuthStore.demoPelangganPhone,
+        password: mitra
+            ? AuthStore.demoMitraPassword
+            : AuthStore.demoPelangganPassword,
+      );
+      expect(error, isNull, reason: 'login akun demo gagal');
+    }
+
     await tester.pumpWidget(const PijatKitaApp());
     await tester.pumpAndSettle();
+    return auth;
   }
+
+  // -------------------------------------------------------------------------
+  // Onboarding & auth
+  // -------------------------------------------------------------------------
 
   testWidgets('Splash menampilkan brand dan tombol Mulai', (tester) async {
     await pumpApp(tester);
@@ -149,7 +183,47 @@ void main() {
     );
   });
 
-  testWidgets('Daftar (Pelanggan) sukses → kembali ke Masuk + snackbar', (
+  testWidgets(
+    'Daftar (Pelanggan) sukses → tersimpan & langsung masuk Beranda',
+    (tester) async {
+      final AuthStore auth = await pumpApp(tester);
+
+      await tester.tap(find.text('Mulai'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lanjutkan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Daftar Sekarang'));
+      await tester.pumpAndSettle();
+
+      final Finder fields = find.byType(TextField);
+      expect(fields, findsNWidgets(4)); // nama, hp, sandi, konfirmasi
+      await tester.enterText(fields.at(0), 'Siti Aminah');
+      await tester.enterText(fields.at(1), '81299988877');
+      await tester.enterText(fields.at(2), 'rahasia123');
+      await tester.enterText(fields.at(3), 'rahasia123');
+
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+
+      await tester.ensureVisible(find.text('Daftar Sekarang'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Daftar Sekarang'));
+      await tester.pumpAndSettle();
+
+      // Akun baru langsung punya sesi dan mendarat di Beranda pelanggan.
+      expect(auth.isSignedIn, isTrue);
+      expect(auth.user?.name, 'Siti Aminah');
+      expect(auth.user?.phone, '081299988877');
+      expect(find.text('Halo, Siti Aminah'), findsOneWidget);
+      expect(
+        find.text('Akun berhasil dibuat. Selamat datang, Siti!'),
+        findsOneWidget,
+      );
+      expect(await auth.userCount(), 3); // 2 akun demo + Siti
+    },
+  );
+
+  testWidgets('Daftar dengan nomor yang sudah terdaftar ditolak', (
     tester,
   ) async {
     await pumpApp(tester);
@@ -162,23 +236,25 @@ void main() {
     await tester.pumpAndSettle();
 
     final Finder fields = find.byType(TextField);
-    expect(fields, findsNWidgets(4)); // nama, hp, sandi, konfirmasi
-    await tester.enterText(fields.at(0), 'Siti Aminah');
-    await tester.enterText(fields.at(1), '81234567890');
+    await tester.enterText(fields.at(0), 'Budi Lain');
+    await tester.enterText(fields.at(1), '81234567890'); // nomor akun demo
     await tester.enterText(fields.at(2), 'rahasia123');
     await tester.enterText(fields.at(3), 'rahasia123');
-
     await tester.tap(find.byType(Checkbox));
     await tester.pump();
 
     await tester.ensureVisible(find.text('Daftar Sekarang'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Daftar Sekarang'));
-    await tester.pump(const Duration(milliseconds: 900));
     await tester.pumpAndSettle();
 
-    expect(find.byType(LoginScreen), findsOneWidget);
-    expect(find.text('Akun berhasil dibuat. Silakan masuk.'), findsOneWidget);
+    expect(
+      find.text(
+        'Nomor HP sudah terdaftar sebagai akun Pelanggan. Silakan masuk.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(RegisterScreen), findsOneWidget);
   });
 
   testWidgets('Daftar dengan konfirmasi sandi beda menampilkan error', (
@@ -195,7 +271,7 @@ void main() {
 
     final Finder fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'Siti Aminah');
-    await tester.enterText(fields.at(1), '81234567890');
+    await tester.enterText(fields.at(1), '81299988877');
     await tester.enterText(fields.at(2), 'rahasia123');
     await tester.enterText(fields.at(3), 'rahasia124');
     await tester.tap(find.byType(Checkbox));
@@ -207,8 +283,10 @@ void main() {
     expect(find.text('Konfirmasi kata sandi tidak sama.'), findsOneWidget);
   });
 
-  testWidgets('Masuk sebagai pelanggan → Beranda', (tester) async {
-    await pumpApp(tester);
+  testWidgets('Masuk sebagai pelanggan → Beranda (kredensial akun demo)', (
+    tester,
+  ) async {
+    final AuthStore auth = await pumpApp(tester);
 
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
@@ -217,25 +295,213 @@ void main() {
 
     final Finder fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '81234567890');
-    await tester.enterText(fields.at(1), 'rahasia123');
+    await tester.enterText(fields.at(1), AuthStore.demoPelangganPassword);
 
     await tester.tap(find.text('Masuk'));
-    await tester.pump(const Duration(milliseconds: 900));
     await tester.pumpAndSettle();
 
+    expect(auth.isSignedIn, isTrue);
+    expect(auth.role.name, 'pelanggan');
     expect(find.text('Halo, Budi Santoso'), findsOneWidget);
     expect(find.text('Pesan Sekarang'), findsOneWidget);
     expect(find.text('Pelanggan Terverifikasi'), findsOneWidget);
   });
 
-  testWidgets('Beranda → Pilih Layanan menampilkan 4 layanan', (tester) async {
+  testWidgets('Masuk dengan kata sandi salah ditolak', (tester) async {
+    final AuthStore auth = await pumpApp(tester);
+
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+
+    final Finder fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '81234567890');
+    await tester.enterText(fields.at(1), 'salahsekali');
+
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+
+    expect(auth.isSignedIn, isFalse);
+    expect(
+      find.text('Kata sandi salah. Periksa lagi atau atur ulang kata sandi.'),
+      findsOneWidget,
+    );
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('Masuk dengan nomor belum terdaftar ditolak', (tester) async {
+    final AuthStore auth = await pumpApp(tester);
+
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+
+    final Finder fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '81111111111');
+    await tester.enterText(fields.at(1), 'rahasia123');
+
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+
+    expect(auth.isSignedIn, isFalse);
+    expect(
+      find.text('Nomor HP belum terdaftar. Daftar dulu untuk membuat akun.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'Lupa kata sandi: atur ulang lewat dialog lalu masuk dengan sandi baru',
+    (tester) async {
+      await pumpApp(tester);
+
+      await tester.tap(find.text('Mulai'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lanjutkan'));
+      await tester.pumpAndSettle();
+
+      final Finder fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), '81234567890');
+      await tester.tap(find.text('Lupa kata sandi?'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Atur ulang kata sandi'), findsOneWidget);
+      final Finder dialogFields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      // Nomor sudah terisi otomatis dari form.
+      await tester.enterText(dialogFields.at(1), 'sandibaru123');
+      await tester.enterText(dialogFields.at(2), 'sandibaru123');
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Kata sandi berhasil diperbarui. Silakan masuk.'),
+        findsOneWidget,
+      );
+
+      // Sandi baru berlaku, sandi lama tidak.
+      final Finder loginFields = find.byType(TextField);
+      await tester.enterText(loginFields.at(0), '81234567890');
+      await tester.enterText(loginFields.at(1), 'sandibaru123');
+      await tester.tap(find.text('Masuk'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Halo, Budi Santoso'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Masuk sebagai mitra → TherapistShell (Dashboard Terapis)', (
+    tester,
+  ) async {
+    final AuthStore auth = await pumpApp(tester);
+
+    await tester.tap(find.text('Mulai'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Saya Mitra'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lanjutkan'));
+    await tester.pumpAndSettle();
+
+    final Finder fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '81298765432');
+    await tester.enterText(fields.at(1), AuthStore.demoMitraPassword);
+    await tester.tap(find.text('Masuk'));
+    await tester.pumpAndSettle();
+
+    expect(auth.isSignedIn, isTrue);
+    expect(auth.role.name, 'mitra');
+    expect(find.text('Dashboard Terapis'), findsOneWidget);
+    expect(find.text('Siap Menerima\nPesanan'), findsOneWidget);
+    expect(find.text('Aktif'), findsOneWidget);
+  });
+
+  testWidgets('Route guard: tanpa sesi, /mitra dialihkan ke halaman Masuk', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: BerandaScreen()));
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final AuthStore auth = AuthStore.resetForTesting(seedDemoAccounts: true);
+    await auth.init();
+    final GoRouter router = createAppRouter(auth);
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
+
+    router.go('/mitra');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(
+      router.routerDelegate.currentConfiguration.uri.toString(),
+      '/masuk?role=mitra',
+    );
+  });
+
+  testWidgets('Route guard: pelanggan tidak bisa membuka /mitra', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final AuthStore auth = AuthStore.resetForTesting(seedDemoAccounts: true);
+    await auth.init();
+    await auth.login(
+      phone: AuthStore.demoPelangganPhone,
+      password: AuthStore.demoPelangganPassword,
+    );
+    final GoRouter router = createAppRouter(auth);
+
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/beranda');
+
+    router.go('/mitra');
+    await tester.pumpAndSettle();
+
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/beranda');
+    expect(find.text('Halo, Budi Santoso'), findsOneWidget);
+  });
+
+  testWidgets('Sesi bertahan setelah aplikasi dimulai ulang (refresh)', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final MemoryAuthDatabase db = MemoryAuthDatabase();
+
+    final AuthStore first = AuthStore(database: db, seedDemoAccounts: true);
+    await first.init();
+    final AuthError? error = await first.login(
+      phone: AuthStore.demoPelangganPhone,
+      password: AuthStore.demoPelangganPassword,
+    );
+    expect(error, isNull);
+    expect(first.isSignedIn, isTrue);
+
+    // "Refresh": store baru dengan database yang sama, sesi dari storage.
+    final AuthStore second = AuthStore(database: db, seedDemoAccounts: true);
+    await second.init();
+    expect(second.isSignedIn, isTrue);
+    expect(second.user?.name, 'Budi Santoso');
+  });
+
+  // -------------------------------------------------------------------------
+  // Alur pelanggan
+  // -------------------------------------------------------------------------
+
+  testWidgets('Beranda → Pilih Layanan menampilkan 4 layanan', (tester) async {
+    await pumpApp(tester, signedIn: true);
 
     await tester.ensureVisible(find.text('Pesan Sekarang'));
     await tester.pumpAndSettle();
@@ -251,13 +517,7 @@ void main() {
 
   testWidgets('Alur booking lengkap: layanan → durasi → lokasi → terapis → '
       'jadwal → konfirmasi → bayar → lacak → ulasan', (tester) async {
-    tester.view.physicalSize = const Size(1170, 2532);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(const MaterialApp(home: BerandaScreen()));
-    await tester.pumpAndSettle();
+    await pumpApp(tester, signedIn: true);
 
     await tester.tap(find.text('Pesan Sekarang'));
     await tester.pumpAndSettle();
@@ -343,8 +603,7 @@ void main() {
   testWidgets('Beranda menampilkan tab Pesanan, Riwayat, Profil', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: BerandaScreen()));
-    await tester.pumpAndSettle();
+    await pumpApp(tester, signedIn: true);
 
     await tester.tap(find.bySemanticsLabel('Tab Pesanan'));
     await tester.pumpAndSettle();
@@ -358,6 +617,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('MASUK SEBAGAI PELANGGAN'), findsOneWidget);
     expect(find.text('Keluar'), findsOneWidget);
+  });
+
+  testWidgets('Keluar dari Profil menghapus sesi dan kembali ke Splash', (
+    tester,
+  ) async {
+    final AuthStore auth = await pumpApp(tester, signedIn: true);
+
+    await tester.tap(find.bySemanticsLabel('Tab Profil'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+
+    expect(auth.isSignedIn, isFalse);
+    expect(find.text('Mulai'), findsOneWidget);
   });
 
   testWidgets('Jadwal: panel tanggal/jam nonaktif saat "Sekarang" dipilih', (
@@ -381,47 +657,33 @@ void main() {
     );
   });
 
+  testWidgets('Selesai ulasan pelanggan (lewati) kembali ke Beranda', (
+    tester,
+  ) async {
+    await pumpApp(tester, signedIn: true);
+
+    Navigator.of(tester.element(find.text('Halo, Budi Santoso'))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => UlasanScreen(draft: BookingDraft()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bagaimana Pengalaman Anda?'), findsOneWidget);
+
+    await tester.tap(find.text('Lewati Ulasan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Halo, Budi Santoso'), findsOneWidget);
+  });
+
   // -------------------------------------------------------------------------
   // Peran Mitra / terapis (T02–T11)
   // -------------------------------------------------------------------------
 
-  Future<void> pumpTherapistShell(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1170, 2532);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: TherapistShell()));
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('Masuk sebagai mitra → TherapistShell (Dashboard Terapis)', (
-    tester,
-  ) async {
-    await pumpApp(tester);
-
-    await tester.tap(find.text('Mulai'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Saya Mitra'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Lanjutkan'));
-    await tester.pumpAndSettle();
-
-    final Finder fields = find.byType(TextField);
-    await tester.enterText(fields.at(0), '81234567890');
-    await tester.enterText(fields.at(1), 'rahasia123');
-    await tester.tap(find.text('Masuk'));
-    await tester.pump(const Duration(milliseconds: 900));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Dashboard Terapis'), findsOneWidget);
-    expect(find.text('Siap Menerima\nPesanan'), findsOneWidget);
-    expect(find.text('Aktif'), findsOneWidget);
-  });
-
   testWidgets('Beranda terapis: sakelar ketersediaan bisa dimatikan', (
     tester,
   ) async {
-    await pumpTherapistShell(tester);
+    await pumpApp(tester, signedIn: true, mitra: true);
 
     expect(find.text('Aktif'), findsOneWidget);
     expect(find.text('PENDAMPING SIAGA'), findsOneWidget);
@@ -434,8 +696,10 @@ void main() {
     expect(find.text('Aktif'), findsNothing);
   });
 
-  testWidgets('Tab terapis: Jadwal, Saldo, Akun', (tester) async {
-    await pumpTherapistShell(tester);
+  testWidgets('Tab terapis: Jadwal, Saldo, Akun (pakai akun yang masuk)', (
+    tester,
+  ) async {
+    await pumpApp(tester, signedIn: true, mitra: true);
 
     await tester.tap(find.bySemanticsLabel('Tab Jadwal'));
     await tester.pumpAndSettle();
@@ -453,13 +717,28 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Tab Akun'));
     await tester.pumpAndSettle();
-    expect(find.text('Pak Slamet'), findsOneWidget);
+    expect(find.text('Slamet Riyadi'), findsOneWidget);
+    expect(find.textContaining('0812-9876-5432'), findsOneWidget);
     expect(find.text('MASUK SEBAGAI MITRA'), findsOneWidget);
+  });
+
+  testWidgets('Keluar dari tab Akun mitra menghapus sesi', (tester) async {
+    final AuthStore auth = await pumpApp(tester, signedIn: true, mitra: true);
+
+    await tester.tap(find.bySemanticsLabel('Tab Akun'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Keluar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+
+    expect(auth.isSignedIn, isFalse);
+    expect(find.text('Mulai'), findsOneWidget);
   });
 
   testWidgets('Alur terapis lengkap: panggilan masuk → suara → diterima → '
       'panggil pendamping → tiba → layanan → selesai', (tester) async {
-    await pumpTherapistShell(tester);
+    await pumpApp(tester, signedIn: true, mitra: true);
 
     // Tab Pesanan → simulasi panggilan masuk.
     await tester.tap(find.bySemanticsLabel('Tab Pesanan'));
@@ -528,9 +807,9 @@ void main() {
     expect(find.text('52:30'), findsOneWidget);
     await tester.tap(find.text('Selesaikan Layanan'));
     await tester.pump(const Duration(milliseconds: 700));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
 
-    // Kembali ke shell + snackbar saldo.
+    // Kembali ke /mitra (bukan splash) + snackbar saldo.
     expect(find.text('Dashboard Terapis'), findsOneWidget);
     expect(
       find.text('Layanan selesai. Saldo bertambah Rp144.000.'),
@@ -538,8 +817,10 @@ void main() {
     );
   });
 
-  testWidgets('Pesanan masuk: tolak mengembalikan ke shell', (tester) async {
-    await pumpTherapistShell(tester);
+  testWidgets('Pesanan masuk: tolak mengembalikan ke Beranda terapis', (
+    tester,
+  ) async {
+    await pumpApp(tester, signedIn: true, mitra: true);
 
     await tester.tap(find.bySemanticsLabel('Tab Pesanan'));
     await tester.pumpAndSettle();
@@ -559,35 +840,10 @@ void main() {
     );
   });
 
-  testWidgets('Selesai layanan kembali ke shell bernama, bukan ke splash', (
+  testWidgets('Selesai layanan T09 kembali ke /mitra, bukan splash', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1170, 2532);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (BuildContext context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    settings: const RouteSettings(name: 'shell'),
-                    builder: (_) => const TherapistShell(),
-                  ),
-                ),
-                child: const Text('Buka shell'),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Buka shell'));
-    await tester.pumpAndSettle();
+    await pumpApp(tester, signedIn: true, mitra: true);
 
     Navigator.of(tester.element(find.text('Dashboard Terapis'))).push(
       MaterialPageRoute<void>(builder: (_) => const LayananBerlangsungScreen()),
@@ -600,52 +856,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Dashboard Terapis'), findsOneWidget);
-    expect(find.text('Buka shell'), findsNothing);
-  });
-
-  testWidgets('Selesai ulasan pelanggan kembali ke Beranda bernama', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1170, 2532);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (BuildContext context) => Scaffold(
-            body: Center(
-              child: TextButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    settings: const RouteSettings(name: 'shell'),
-                    builder: (_) => const BerandaScreen(),
-                  ),
-                ),
-                child: const Text('Buka beranda'),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Buka beranda'));
-    await tester.pumpAndSettle();
-
-    Navigator.of(tester.element(find.text('Halo, Budi Santoso'))).push(
-      MaterialPageRoute<void>(
-        builder: (_) => UlasanScreen(draft: BookingDraft()),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Bagaimana Pengalaman Anda?'), findsOneWidget);
-
-    await tester.tap(find.text('Lewati Ulasan'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-
-    expect(find.text('Halo, Budi Santoso'), findsOneWidget);
-    expect(find.text('Buka beranda'), findsNothing);
+    expect(find.text('Mulai'), findsNothing);
   });
 }

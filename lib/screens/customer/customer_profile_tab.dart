@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../data/auth/auth_store.dart';
 import '../../data/customer_store.dart';
 import '../../models/app_role.dart';
 import '../../models/booking.dart';
@@ -8,7 +10,6 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_flow.dart';
 import '../../widgets/pk_widgets.dart';
-import '../splash_screen.dart';
 import 'customer_sheets.dart';
 
 /// Tab 3 Pelanggan — Profil lengkap (edit profil, alamat tersimpan, pembayaran
@@ -23,11 +24,10 @@ class CustomerProfileTab extends StatelessWidget {
   final AppRole role;
   final void Function(String message) onToast;
 
-  void _logout(BuildContext context) {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const SplashScreen()),
-      (Route<dynamic> route) => false,
-    );
+  Future<void> _logout(BuildContext context) async {
+    await AuthStore.instance.logout();
+    if (!context.mounted) return;
+    context.go('/');
   }
 
   @override
@@ -151,7 +151,8 @@ class CustomerProfileTab extends StatelessWidget {
                       runSpacing: 6,
                       children: <Widget>[
                         PkChip(
-                          label: 'MASUK SEBAGAI ${role.shortLabel.toUpperCase()}',
+                          label:
+                              'MASUK SEBAGAI ${role.shortLabel.toUpperCase()}',
                           background: role.tagBg,
                           foreground: role.tagInk,
                         ),
@@ -280,7 +281,8 @@ class CustomerProfileTab extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: <Widget>[
-                    for (final PaymentMethod m in mockPaymentMethods) ...<Widget>[
+                    for (final PaymentMethod m
+                        in mockPaymentMethods) ...<Widget>[
                       InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: () async {

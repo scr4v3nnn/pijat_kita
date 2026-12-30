@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../models/app_role.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pk_widgets.dart';
-import 'login_screen.dart';
 
 /// 02 — Pilih peran.
 ///
@@ -21,9 +21,7 @@ class _RoleSelectScreenState extends State<RoleSelectScreen> {
   AppRole _selected = AppRole.pelanggan;
 
   void _next() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => LoginScreen(role: _selected)),
-    );
+    context.go('/masuk?role=${_selected.id}');
   }
 
   @override

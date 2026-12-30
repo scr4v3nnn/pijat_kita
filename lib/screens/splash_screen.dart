@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../widgets/pk_logo.dart';
 import '../widgets/pk_widgets.dart';
-import 'role_select_screen.dart';
 
 /// 01 — Splash / onboarding pembuka.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   void _start(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const RoleSelectScreen()));
+    context.go('/peran');
   }
 
   @override

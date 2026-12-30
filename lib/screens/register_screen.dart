@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
+import '../data/auth/auth_store.dart';
+import '../data/auth/auth_user.dart';
 import '../models/app_role.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
@@ -67,7 +70,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     if (phone.isEmpty) {
       phoneErr = 'Nomor handphone wajib diisi.';
-    } else if (phone.length < 9 || phone.length > 13) {
+    } else if (!isValidPhone(normalizePhone(phone))) {
       phoneErr = 'Nomor handphone harus 9–13 digit angka.';
     }
     if (widget.role.needsOrganization && org.isEmpty) {
@@ -105,10 +108,46 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     setState(() => _busy = true);
-    await Future<void>.delayed(const Duration(milliseconds: 700));
+    final AuthError? error = await AuthStore.instance.register(
+      name: name,
+      phone: phone,
+      password: pass,
+      role: widget.role,
+      orgName: org,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
-    Navigator.of(context).pop(true);
+
+    if (error != null) {
+      setState(() {
+        switch (error.field) {
+          case AuthField.name:
+            _nameError = error.message;
+          case AuthField.phone:
+            _phoneError = error.message;
+          case AuthField.org:
+            _orgError = error.message;
+          case AuthField.password:
+            _passwordError = error.message;
+          case AuthField.general:
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(error.message)));
+        }
+      });
+      return;
+    }
+
+    // Akun tersimpan & otomatis masuk — guard router membawa ke beranda peran.
+    final String firstName = name.split(' ').first;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Akun berhasil dibuat. Selamat datang, $firstName!'),
+        ),
+      );
+    context.go(AuthStore.instance.homePath);
   }
 
   void _openTerms() {
@@ -170,7 +209,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   const SizedBox(width: 8),
                   PkRolePill(
                     role: widget.role,
-                    onChange: () => Navigator.of(context).maybePop(),
+                    onChange: () => context.go('/peran'),
                   ),
                 ],
               ),

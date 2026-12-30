@@ -61,9 +61,8 @@ class _UlasanScreenState extends State<UlasanScreen> {
     }
     if (!mounted) return;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    Navigator.of(
-      context,
-    ).popUntil((Route<dynamic> r) => r.settings.name == 'shell' || r.isFirst);
+    // Kembali ke halaman dasar (Beranda pelanggan di router), bukan ke Splash.
+    Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -105,8 +104,7 @@ class _UlasanScreenState extends State<UlasanScreen> {
         existingOrder?.therapistName ??
         d.assignedTherapist?.name ??
         mockTherapist.name;
-    final String locationTag =
-        existingOrder?.addressLabel ?? d.addressLabel;
+    final String locationTag = existingOrder?.addressLabel ?? d.addressLabel;
 
     return PkFlowScaffold(
       title: 'Ulasan',

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../data/auth/auth_store.dart';
+import '../../data/auth/auth_user.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/pk_bottom_nav.dart';
 import '../../widgets/pk_flow.dart';
 import '../../widgets/pk_widgets.dart';
-import '../splash_screen.dart';
 import 't_home_tab.dart';
 import 't_jadwal_tab.dart';
 import 't_pendapatan_tab.dart';
@@ -180,15 +182,21 @@ class _OrdersTab extends StatelessWidget {
 class _AccountTab extends StatelessWidget {
   const _AccountTab();
 
-  void _logout(BuildContext context) {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const SplashScreen()),
-      (Route<dynamic> route) => false,
-    );
+  Future<void> _logout(BuildContext context) async {
+    await AuthStore.instance.logout();
+    if (!context.mounted) return;
+    context.go('/');
   }
 
   @override
   Widget build(BuildContext context) {
+    final AuthUser? user = AuthStore.instance.user;
+    final String name = user?.name ?? 'Pak Slamet';
+    final String roleLine = user == null
+        ? 'Terapis Netra • BNSP'
+        : (user.orgName.isEmpty
+              ? 'Mitra Terapis • ${user.phonePretty}'
+              : '${user.orgName} • ${user.phonePretty}');
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       child: Column(
@@ -227,23 +235,23 @@ class _AccountTab extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 14),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            'Pak Slamet',
-                            style: TextStyle(
+                            name,
+                            style: const TextStyle(
                               fontFamily: PkTheme.fontFamily,
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: PkColors.ink,
                             ),
                           ),
-                          SizedBox(height: 4),
+                          const SizedBox(height: 4),
                           Text(
-                            'Terapis Netra • BNSP',
-                            style: TextStyle(
+                            roleLine,
+                            style: const TextStyle(
                               fontFamily: PkTheme.fontFamily,
                               fontSize: 13,
                               fontWeight: FontWeight.w500,

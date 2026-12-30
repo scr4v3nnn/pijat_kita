@@ -31,9 +31,8 @@ class _LayananBerlangsungScreenState extends State<LayananBerlangsungScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    Navigator.of(
-      context,
-    ).popUntil((Route<dynamic> r) => r.settings.name == 'shell' || r.isFirst);
+    // Kembali ke halaman dasar (/mitra), bukan ke Splash.
+    Navigator.of(context).popUntil((Route<dynamic> r) => r.isFirst);
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
